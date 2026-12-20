@@ -35,10 +35,47 @@ bool Document::remove_shape(Id id) {
     for (auto it = shapes_.begin(); it != shapes_.end(); ++it) {
         if (it->id == id) {
             shapes_.erase(it);  // sıra korunur: kalanların çizim sırası değişmez
+            // Bu şekle bağlı okları da sil: ucu boşta ok olmaz.
+            for (auto a = arrows_.begin(); a != arrows_.end();) {
+                a = (a->from == id || a->to == id) ? arrows_.erase(a) : a + 1;
+            }
             return true;
         }
     }
     return false;
+}
+
+std::optional<Id> Document::add_arrow(Id from, Id to) {
+    if (from == to) return std::nullopt;
+    if (find(from) == nullptr || find(to) == nullptr) return std::nullopt;
+    if (arrow_count() >= kMaxArrows) return std::nullopt;
+    for (const Arrow& a : arrows_) {
+        if (a.from == from && a.to == to) return std::nullopt;
+    }
+
+    Arrow arrow;
+    arrow.id = next_id_++;
+    arrow.from = from;
+    arrow.to = to;
+    arrows_.push_back(arrow);
+    return arrow.id;
+}
+
+bool Document::remove_arrow(Id id) {
+    for (auto it = arrows_.begin(); it != arrows_.end(); ++it) {
+        if (it->id == id) {
+            arrows_.erase(it);
+            return true;
+        }
+    }
+    return false;
+}
+
+const Arrow* Document::find_arrow(Id id) const {
+    for (const Arrow& a : arrows_) {
+        if (a.id == id) return &a;
+    }
+    return nullptr;
 }
 
 bool Document::move_to(Id id, double x, double y) {

@@ -8,13 +8,27 @@
 
 namespace harita {
 
+constexpr int kMaxArrows = 20000;
+
+// İki şekli bağlayan ok: `from` şeklinden `to` şekline. Koordinat tutmaz, şekil kimliğine bağlıdır;
+// şekil taşınınca ok kendiliğinden gelir.
+struct Arrow {
+    Id id = kNoId;
+    Id from = kNoId;
+    Id to = kNoId;
+
+    bool operator==(const Arrow& o) const { return id == o.id && from == o.from && to == o.to; }
+    bool operator!=(const Arrow& o) const { return !(*this == o); }
+};
+
 // Haritanın tek sahibi. Gerçek saati, dosyayı, ekranı bilmez; hata fırlatmaz:
 // başarısız işlem std::nullopt / false ile bildirilir ve belge değişmez.
 class Document {
 public:
     // Yeni şekil ekler ve kimliğini döner. Geometri geçersizse ya da şekil sınırı dolduysa
     // std::nullopt döner. Kimlikler 1'den başlar, artarak gider ve silinse bile yeniden kullanılmaz
-    // (oklar ve geri al ileride kimliğe güvenecek).
+    // (oklar ve geri al kimliğe güveniyor). Şekiller ve oklar AYNI sayacı paylaşır: bir kimlik
+    // yalnızca tek bir nesneye aittir, arayüz "bu kimlik şekil mi ok mu" diye karışmaz.
     std::optional<Id> add_shape(ShapeKind kind, double x, double y, double w, double h);
 
     // Kimliği olan şekil; yoksa nullptr. Dönen işaretçi belge değişince geçersiz olabilir:
@@ -23,6 +37,7 @@ public:
 
     // Aşağıdaki değiştiriciler başarılıysa true döner. Kimlik yoksa ya da yeni değer geçersizse
     // false döner ve şekil olduğu gibi kalır (yarım değişiklik olmaz).
+    // remove_shape, şekle bağlı tüm okları da siler (ucu boşta kalan ok olmaz).
     bool remove_shape(Id id);
     bool move_to(Id id, double x, double y);       // sol üst köşeyi taşır
     bool resize(Id id, double w, double h);        // sol üst köşe sabit kalır
@@ -31,15 +46,24 @@ public:
     bool set_fill(Id id, std::optional<Color> fill);  // std::nullopt = içini boşalt
     bool set_stroke(Id id, Color stroke);
 
+    // Ok ekler. Reddedilir (std::nullopt): iki şekilden biri yoksa, from == to ise (kendine ok yok),
+    // aynı yönde aynı çift için ok zaten varsa ya da ok sınırı doluysa. Ters yönde ok serbesttir.
+    std::optional<Id> add_arrow(Id from, Id to);
+    bool remove_arrow(Id id);
+    const Arrow* find_arrow(Id id) const;
+
     // Çizim sırası: baştaki en altta, sondaki en üstte.
     const std::vector<Shape>& shapes() const { return shapes_; }
+    const std::vector<Arrow>& arrows() const { return arrows_; }
 
     int shape_count() const { return static_cast<int>(shapes_.size()); }
+    int arrow_count() const { return static_cast<int>(arrows_.size()); }
 
 private:
     Shape* find_mutable(Id id);
 
     std::vector<Shape> shapes_;
+    std::vector<Arrow> arrows_;
     Id next_id_ = 1;
 };
 
