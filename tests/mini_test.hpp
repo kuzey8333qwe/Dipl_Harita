@@ -2,6 +2,7 @@
 // Dış kütüphane gerektirmeyen çok küçük bir test düzeni.
 // Kullanım: TEST(isim) { CHECK(koşul); CHECK_EQ(beklenen, gelen); }
 
+#include <cmath>
 #include <iostream>
 #include <type_traits>
 #include <vector>
@@ -53,7 +54,20 @@ auto printable(const T& value) {
         }                                                                        \
     } while (0)
 
-#define CHECK_EQ(expected, actual)                                               \
+// Ondalık sayılar için: |beklenen - gelen| <= eps. NaN gelirse başarısız sayılır.
+#define CHECK_NEAR(expected, actual, eps)                                        \
+    do {                                                                         \
+        const double expected_ = (expected);                                     \
+        const double actual_ = (actual);                                         \
+        if (!(std::fabs(expected_ - actual_) <= (eps))) {                        \
+            std::cerr << "  BASARISIZ " << __FILE__ << ":" << __LINE__           \
+                      << "  beklenen~=" << expected_ << " gelen=" << actual_     \
+                      << "\n";                                                   \
+            ++mini_test::failures();                                             \
+        }                                                                        \
+    } while (0)
+
+#define CHECK_EQ(expected, actual)                                              \
     do {                                                                         \
         const auto expected_ = (expected);                                       \
         const auto actual_ = (actual);                                           \

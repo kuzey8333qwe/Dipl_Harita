@@ -78,6 +78,15 @@ const Arrow* Document::find_arrow(Id id) const {
     return nullptr;
 }
 
+std::optional<Segment> Document::arrow_segment(Id arrow_id) const {
+    const Arrow* arrow = find_arrow(arrow_id);
+    if (arrow == nullptr) return std::nullopt;
+    const Shape* from = find(arrow->from);
+    const Shape* to = find(arrow->to);
+    if (from == nullptr || to == nullptr) return std::nullopt;
+    return connection_segment(*from, *to);
+}
+
 bool Document::move_to(Id id, double x, double y) {
     Shape* s = find_mutable(id);
     if (s == nullptr || !is_valid_geometry(x, y, s->w, s->h)) return false;

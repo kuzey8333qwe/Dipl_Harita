@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "geometry.hpp"
 #include "shape.hpp"
 
 namespace harita {
@@ -51,6 +52,10 @@ public:
     std::optional<Id> add_arrow(Id from, Id to);
     bool remove_arrow(Id id);
     const Arrow* find_arrow(Id id) const;
+
+    // Okun şu anki çizim doğrusu (iki şeklin kenarları arasında). Ok ya da uç şekli yoksa ya da
+    // iki merkez aynı noktadaysa std::nullopt. Şekil taşınınca sonuç kendiliğinden değişir.
+    std::optional<Segment> arrow_segment(Id arrow_id) const;
 
     // Çizim sırası: baştaki en altta, sondaki en üstte.
     const std::vector<Shape>& shapes() const { return shapes_; }

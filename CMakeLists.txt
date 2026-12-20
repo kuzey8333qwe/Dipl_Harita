@@ -15,6 +15,7 @@ endif()
 # Adım 3'te aynı kod WebAssembly'ye derlenecek.
 add_library(harita_core STATIC
   src/shape.cpp
+  src/geometry.cpp
   src/document.cpp
 )
 target_include_directories(harita_core PUBLIC src)
@@ -28,6 +29,7 @@ add_executable(harita_tests
   tests/test_edit.cpp
   tests/test_invariants.cpp
   tests/test_arrow.cpp
+  tests/test_geometry.cpp
 )
 target_link_libraries(harita_tests PRIVATE harita_core)
 add_test(NAME harita_tests COMMAND harita_tests)
