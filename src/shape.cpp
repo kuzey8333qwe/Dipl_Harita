@@ -5,7 +5,9 @@
 namespace harita {
 
 namespace {
-// NaN için hem `v >= low` hem `v <= high` yanlış olur, ayrıca isfinite ile sonsuzu da eleriz.
+// NaN ile yapılan her karşılaştırma yanlış çıkar, bu yüzden `v >= low && v <= high` NaN'ı ve
+// sonsuzu zaten eler. isfinite bilerek bırakıldı: kontrol ileride tersine yazılırsa
+// (`!(v < low || v > high)`) NaN geçerdi; bu satır o hataya karşı ikinci kapı.
 bool in_range(double v, double low, double high) {
     return std::isfinite(v) && v >= low && v <= high;
 }
