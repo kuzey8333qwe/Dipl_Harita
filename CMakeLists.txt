@@ -30,6 +30,7 @@ add_executable(harita_tests
   tests/test_invariants.cpp
   tests/test_arrow.cpp
   tests/test_geometry.cpp
+  tests/test_hit.cpp
 )
 target_link_libraries(harita_tests PRIVATE harita_core)
 add_test(NAME harita_tests COMMAND harita_tests)

@@ -1,5 +1,8 @@
 #include "document.hpp"
 
+#include <limits>
+#include <unordered_map>
+
 namespace harita {
 
 std::optional<Id> Document::add_shape(ShapeKind kind, double x, double y, double w, double h) {
@@ -76,6 +79,39 @@ const Arrow* Document::find_arrow(Id id) const {
         if (a.id == id) return &a;
     }
     return nullptr;
+}
+
+Hit Document::hit_test(Point point, double arrow_tolerance) const {
+    // 1) Şekiller: sondan başa (en üstteki önce).
+    for (auto it = shapes_.rbegin(); it != shapes_.rend(); ++it) {
+        if (contains(*it, point)) return {HitKind::Shape, it->id};
+    }
+
+    // 2) Oklar. Her okta şekil aramak yerine kimlikten şekle bir kez tablo kuruyoruz:
+    // 20.000 ok x 10.000 şekil doğrusal aramayla yavaşlardı.
+    if (!(arrow_tolerance >= 0)) arrow_tolerance = 0;  // negatif ve NaN
+    std::unordered_map<Id, const Shape*> by_id;
+    by_id.reserve(shapes_.size());
+    for (const Shape& s : shapes_) by_id[s.id] = &s;
+
+    Hit best;
+    double best_distance = std::numeric_limits<double>::infinity();
+    for (const Arrow& arrow : arrows_) {
+        auto from = by_id.find(arrow.from);
+        auto to = by_id.find(arrow.to);
+        if (from == by_id.end() || to == by_id.end()) continue;
+        auto segment = connection_segment(*from->second, *to->second);
+        if (!segment) continue;
+
+        const double d = distance_to_segment(point, *segment);
+        // NaN ile karşılaştırma yanlış çıkar, bu yüzden NaN nokta buraya girmez.
+        // `<=`: eşit uzaklıkta sonra eklenen ok (çizimde üstte olan) seçilir.
+        if (d <= arrow_tolerance && d <= best_distance) {
+            best = {HitKind::Arrow, arrow.id};
+            best_distance = d;
+        }
+    }
+    return best;
 }
 
 std::optional<Segment> Document::arrow_segment(Id arrow_id) const {

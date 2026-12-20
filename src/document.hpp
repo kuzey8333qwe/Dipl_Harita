@@ -22,6 +22,14 @@ struct Arrow {
     bool operator!=(const Arrow& o) const { return !(*this == o); }
 };
 
+// Bir noktaya tıklanınca bulunan nesne.
+enum class HitKind { None, Shape, Arrow };
+
+struct Hit {
+    HitKind kind = HitKind::None;
+    Id id = kNoId;
+};
+
 // Haritanın tek sahibi. Gerçek saati, dosyayı, ekranı bilmez; hata fırlatmaz:
 // başarısız işlem std::nullopt / false ile bildirilir ve belge değişmez.
 class Document {
@@ -56,6 +64,13 @@ public:
     // Okun şu anki çizim doğrusu (iki şeklin kenarları arasında). Ok ya da uç şekli yoksa ya da
     // iki merkez aynı noktadaysa std::nullopt. Şekil taşınınca sonuç kendiliğinden değişir.
     std::optional<Segment> arrow_segment(Id arrow_id) const;
+
+    // Noktada ne var? Önce şekiller, EN ÜSTTEKİ kazanır (üst üste binenlerde çizimde üstte görünen).
+    // Hiçbir şekle denk gelmezse oklara bakılır: noktaya `arrow_tolerance` kadar ya da daha yakın
+    // olanlardan en yakını seçilir (eşitlikte sonra eklenen). Ok ince olduğu için tolerans gerekir;
+    // arayüz ekran pikselini harita birimine çevirip verir (yakınlaştırınca da aynı his).
+    // Negatif ya da NaN tolerans 0 sayılır. NaN içeren nokta hiçbir şeye denk gelmez.
+    Hit hit_test(Point point, double arrow_tolerance) const;
 
     // Çizim sırası: baştaki en altta, sondaki en üstte.
     const std::vector<Shape>& shapes() const { return shapes_; }
