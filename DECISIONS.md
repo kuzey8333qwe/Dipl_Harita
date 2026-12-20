@@ -17,8 +17,8 @@ Dosyadan ya da arayüzden gelen değere güvenilmez. NaN ve sonsuz kasıtlı ola
 ## 5. Çizim sırası = depolama sırası
 Dizideki ilk şekil en altta, son en üstte. Silme sırayı bozmaz. İleride "öne getir" bu diziyi yeniden sıralayacak; isabet testi sondan başa bakacak.
 
-## 6. Bağlantılar (oklar) şekil kimliğine bağlanacak, koordinata değil
-Şekil taşınınca ok kendiliğinden gelir. Karşılığında şekil silinince oklar da silinmeli (adım 2).
+## 6. Bağlantılar (oklar) şekil kimliğine bağlıdır, koordinata değil
+Şekil taşınınca ok kendiliğinden gelir. Karşılığında şekil silinince oklar da silinir (karar 9).
 
 ## 7. Rastgele tutarlılık testi
 Tohumlu sözde rastgele işlemler (bozuk sayılar dahil) 8.000 adım boyunca belgenin kurallarını bozmuyor: geometri geçerli, kimlikler artan ve benzersiz, sayı sınırı aşılmıyor. Sabit tohum kullanıldığı için hata çıkarsa aynı sırayla yeniden üretilir.
@@ -26,6 +26,33 @@ Tohumlu sözde rastgele işlemler (bozuk sayılar dahil) 8.000 adım boyunca bel
 ## 8. Testlerin hata yakaladığı denendi
 `move_to`'daki doğrulama bilerek kaldırıldı: 3 test düştü (rastgele test de 1. tohumun 87. adımında yakaladı), geri alındı. `isfinite` kaldırılınca **hiçbir test düşmedi**; bunun nedeni gereksiz olması (karar 4'teki gibi aralık kontrolü zaten eliyor), test eksiği değil. Hiç düşmeyen bir test ya da satır sorulmalı: ne işe yarıyor?
 
-## Bilinen eksikler (sonraki adımlarda)
+## 9. Oklar şekil kimliğine bağlı; şekil ve ok tek kimlik sayacını paylaşır
+Kendine ok, bilinmeyen şekle ok ve aynı yönde yinelenen ok reddedilir; ters yön serbest (A→B ve B→A birlikte olabilir). Tek sayaç sayesinde bir kimlik yalnızca tek bir nesneye aittir: arayüz "bu kimlik şekil mi ok mu" diye ayrıca sormak zorunda kalmaz. Şekil silinince ona bağlı oklar da silinir, ucu boşta ok oluşamaz (rastgele testle doğrulandı).
+
+## 10. Yuvarlak köşeli dikdörtgen, kenar hesabında dikdörtgen sayılır
+Ok ucu hesabı (`edge_point`) dikdörtgen ve elips için kesin, yuvarlak köşeli için dikdörtgen. Köşe yarıçapı küçük olduğundan fark birkaç pikseldir. Alternatif: köşe yayını da hesaplamak; seçilmedi, görünür kazancı az, kod karmaşıklığı fazla.
+
+## 11. İsabet testi: şekiller önce (en üstteki kazanır), sonra tolerans içindeki en yakın ok
+Ok ince olduğu için tıklamada tolerans gerekir; tolerans çekirdeğe sabit yazılmadı, arayüz verir (ekran pikselini harita birimine çevirir, yakınlaştırınca da aynı his). Eşit uzaklıkta sonra eklenen ok seçilir (çizimde üstte olan). 20.000 ok ve 10.000 şekilde doğrusal arama yavaş olacağından kimlikten şekle tablo kurulur.
+
+## 12. Geri al: belgenin anlık görüntüsü, 100 adım, sürükleme tek adım
+Komut deseni (her komutun tersini yazmak) yerine komuttan önce belgenin kopyası saklanır: daha az kod, ters işlem yazma hatası yok. Bedeli bellektir, bu yüzden geçmiş 100 adımla sınırlı. Ayrıntılar:
+- Başarısız ya da hiçbir şeyi değiştirmeyen komut geri al noktası bırakmaz.
+- Sürükleme (`begin_gesture` ... `end_gesture`) yüzlerce `move_to` üretir ama **tek** geri al adımıdır; `cancel_gesture` (Esc) belgeyi başa döndürür, nokta bırakmaz.
+- **Kimlik sayacı geri sarılmaz.** Aksi halde geri alınan şeklin kimliği başka bir nesneye verilir ve arayüzde o kimliği hâlâ tutan bir seçim yanlış nesneyi gösterirdi (karar 3'ün devamı).
+- Yeni bir komut gelince yinele dalı silinir.
+
+## 13. Gereksiz ama bilinçli bırakılan korumalar
+Bilinçli bozma denemeleri üç korumanın kaldırılınca hiçbir testi düşürmediğini gösterdi, çünkü kod zaten doğru çalışıyor: `isfinite` (karar 4), `edge_point` içindeki sıfıra bölme koruması (IEEE'de `a / 0.0` zaten `+inf`) ve `Editor::edit` içindeki `result` kontrolü (başarısız komut belgeyi zaten değiştirmiyor, `doc_ != *before` aynı işi görüyor). Hepsi ikinci kapı olarak bırakıldı; bu, gelecekteki bir hataya (ters yazılmış koşul, `-ffast-math`, kısmen değiştirip `false` dönen yeni bir komut) karşı sigortadır. Test açığı değil.
+
+## 14. Test düzeninden öğrenilenler
+- **Mutasyon sayımı çıkış koduna bakmalı.** İlk denemede bozulmuş sürüm çöktü, çökme "0 test düştü" gibi göründü ve yakalanmamış sanıldı. Doğrusu: hata sayısı artmış ya da program çökmüş = yakalandı.
+- **Test, hata sonrası çökmemeli.** `ptr->alan` yazan test, `find()` boş dönünce programı çökertip diğer testleri gizliyordu. Editor testlerinde `at(ed, id)` yardımcısı var: şekil yoksa eşleşmeyen bir "boş" şekil döner, kontroller düşer, mesaj görünür.
+- **Gerçek bir test açığı bulundu:** yineleme sonrası tekrar geri alma hiçbir testte yoktu (`redo` geri al noktasını geri kurmuyordu ve test düşmüyordu). Test eklendi, rastgele teste "yinele, sonra yine hepsini geri al" adımı eklendi.
+
+## Bilinen eksikler ve sınırlar
 - Metnin geçerli UTF-8 olup olmadığı henüz denetlenmiyor; dosyadan yükleme (adım 5) bunu reddetmeli.
-- Okların kendisi ve geri al/yinele adım 2'de.
+- Üst üste binen şekillerde ok çok kısa ya da ters çıkabilir; çekirdek bunu çizilebilir bırakır. Faz 2 öneri motoru "aralarını aç" diyecek.
+- İki şeklin merkezi aynıysa okun yönü yoktur (`std::nullopt`); arayüz oku çizmez.
+- Ok ucu (ok başı) şekli arayüzde, adım 3-4'te çizilir; çekirdek yalnız doğruyu verir.
+- Geri al, tüm belgeyi kopyalar: 10.000 şekilde her komut kopya maliyetlidir. Gerekirse komut desenine geçilir (karar 12).

@@ -79,6 +79,17 @@ public:
     int shape_count() const { return static_cast<int>(shapes_.size()); }
     int arrow_count() const { return static_cast<int>(arrows_.size()); }
 
+    // İçerik eşitliği: şekiller ve oklar aynı mı? Kimlik sayacı BİLEREK karşılaştırılmaz
+    // (geri al sonrası sayaç ileride kalır; içerik aynıysa belge aynıdır).
+    bool operator==(const Document& o) const { return shapes_ == o.shapes_ && arrows_ == o.arrows_; }
+    bool operator!=(const Document& o) const { return !(*this == o); }
+
+    // Kimlik sayacı: geri al/yinele, kimliklerin geri sarılmaması için kullanır.
+    Id next_id() const { return next_id_; }
+    void raise_next_id(Id id) {
+        if (id > next_id_) next_id_ = id;
+    }
+
 private:
     Shape* find_mutable(Id id);
 

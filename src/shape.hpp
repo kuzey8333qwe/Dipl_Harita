@@ -39,6 +39,12 @@ struct Shape {
     std::string text;           // UTF-8
     std::optional<Color> fill;  // std::nullopt = içi boş
     Color stroke{0x33, 0x33, 0x33};
+
+    bool operator==(const Shape& o) const {
+        return id == o.id && kind == o.kind && x == o.x && y == o.y && w == o.w && h == o.h &&
+               text == o.text && fill == o.fill && stroke == o.stroke;
+    }
+    bool operator!=(const Shape& o) const { return !(*this == o); }
 };
 
 // Konum ve boyut sonlu bir sayı mı ve sınırların içinde mi? (NaN ve sonsuz reddedilir.)

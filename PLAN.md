@@ -62,6 +62,8 @@ Ok      { id, kaynak_şekil_id, hedef_şekil_id, uç (ok ucu var/yok) }
 | 5 | **Kaydet/yükle:** sürümlü JSON biçimi, dosya aç/kaydet, bozuk ve kötü niyetli dosyaya dayanıklılık + testler | Haritayı kapatıp açabilme |
 | 6 | **Cila:** renk ve şekil türü seçici, PNG/SVG dışa aktarma, PWA (çevrimdışı, telefona kurulur), README, GitHub Pages | Canlı demo bağlantısı |
 
+**İlerleme (20 Ara):** adım 1 ✅ (4 commit, 37 test) · adım 2 ✅ (4 commit, 105 test) · adım 3 sırada.
+
 **Yedek plan:** 3. adımda WebAssembly bağlantısı takılırsa arayüz önce çekirdeğin yerel (masaüstü) sürümüyle sınanır; en kötü durumda çekirdek aynı arayüzle JavaScript'e taşınır. (Not: `emsdk` çalıştığı 20 Ara'da doğrulandı; risk düşük.)
 
 ## 5. MVP'den sonra (Faz 2, öncelik sırası senin)
