@@ -56,9 +56,30 @@ Embind yerine `extern "C"` (PLAN §3). Komutlar sayı ve metin alır; harita `hr
 ## 16. Tıklanan şekli tarayıcı değil çekirdek bulur
 SVG olayının hedefine bakmak yerine `hr_shape_at` sorulur: kural tek yerde (ve test edilmiş) kalır, içi boş şeklin ortası da tutulur.
 
+## 17. Okun çizgisini çekirdek hesaplar, arayüz yalnız çizer
+`hr_state_json` her ok için `line: [x1, y1, x2, y2]` verir (kenardan kenara). Elips ile dikdörtgenin kenar kesişimi arayüzde tekrar yazılsaydı iki yerde iki farklı cevap çıkabilirdi. Merkezler çakışıksa `line` boştur ve ok çizilmez. Ok ucu SVG `marker`'ıyla çizilir (`userSpaceOnUse`: yakınlaştırınca birlikte büyür).
+
+## 18. Kimlik şekle de oka da ait olabilir: `hr_remove`
+Şekiller ve oklar tek sayacı paylaştığı için (karar 2'nin devamı) arayüz "bu şekil mi ok mu" diye ayırmadan tek komutla siler; önce şekil, bulunamazsa ok denenir. Seçim de tek sayıdır. Şekil silinince ona bağlı oklar da gider, geri al ikisini birlikte döndürür (denendi).
+
+## 19. Görünüm (kaydırma, yakınlaştırma) arayüzdedir, belgede değil
+`harita = (ekran - kaydırma) / ölçek`. Çekirdek yalnız harita koordinatını bilir; görünüm geri alınmaz ve (adım 5'te) dosyaya yazılmaz, çünkü "nereye baktığım" belgenin içeriği değil. Ok tıklama toleransı ekran pikselidir (fare 8, dokunma 16) ve çekirdeğe harita birimine çevrilip verilir (`tolerans / ölçek`): yakınlaştırınca da aynı his. Ölçek 0,2-4 arası kısılır.
+
+## 20. Tek parmak şekli, boşluğu ve oku ayırır; iki parmak görünümü sürer
+Boşluğu sürüklemek tuvali kaydırır, şekli sürüklemek taşır, oka dokunmak seçer. İkinci parmak gelirse süren sürükleme **iptal edilir** (şekil yerine döner): "iki parmakla kaydırıyorum" demek, şekli yanlış yere bırakmaz. Sürükleme eşiği 4 piksel; altındaki hareket tıklama sayılır, bu yüzden çift dokunma (400 ms, 24 piksel) telefonda da yazıyı açar.
+
+## 21. Yazıya göre boyut: ölçmek arayüzün, saklamak çekirdeğin işi
+Yazı tipini yalnız tarayıcı bilir. Arayüz geçici bir `<text>` çizip kutusunu ölçer, sonucu `hr_resize` ile çekirdeğe yazar (elipste köşeler kırpıldığı için √2 payı). Şekil yalnız **büyür**, küçülmez. Yazı + tür + boyut tek geri al adımıdır (`begin/end_gesture`).
+
+## 22. Yazı hep düz metin
+Şekil yazısı SVG'ye `textContent` ile girer (`<b>x</b>` yazılırsa ekranda aynen `<b>x</b>` görünür; denendi). Satırlar ayrı `<tspan>`'dır, çünkü SVG satır kaydırmaz.
+
 ## Bilinen eksikler ve sınırlar
 - Metnin geçerli UTF-8 olup olmadığı henüz denetlenmiyor; dosyadan yükleme (adım 5) bunu reddetmeli.
 - Üst üste binen şekillerde ok çok kısa ya da ters çıkabilir; çekirdek bunu çizilebilir bırakır. Faz 2 öneri motoru "aralarını aç" diyecek.
 - İki şeklin merkezi aynıysa okun yönü yoktur (`std::nullopt`); arayüz oku çizmez.
-- Ok ucu (ok başı) şekli arayüzde, adım 3-4'te çizilir; çekirdek yalnız doğruyu verir.
 - Geri al, tüm belgeyi kopyalar: 10.000 şekilde her komut kopya maliyetlidir. Gerekirse komut desenine geçilir (karar 12).
+- **Kaydetme henüz yok:** sayfa kapanınca harita gider (şekil varken tarayıcı uyarır). Adım 5.
+- Şekli elle yeniden boyutlandırma (tutamaç) yok; boyut yalnız yazıya göre büyür.
+- Her harekette bütün durum yeniden okunup çizilir (karar 15); yüzlerce şekilde sorun yok, binlercesinde ölçülüp bakılmalı.
+- Telefonda gerçek dokunmatik denenmedi: kıstırma ve çift dokunma sentetik olaylarla sınandı, parmakla değil.

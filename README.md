@@ -2,7 +2,9 @@
 
 Özgür bir zihin haritası uygulaması: şekil koy, içine yazı yaz, şekilleri okla bağla. Web, PC ve telefonda aynı kodla çalışır.
 
-**Durum:** adım 3/6 tamam: tarayıcıda şekil eklenip sürüklenebiliyor. Sırada: ok aracı, kaydırma/yakınlaştırma, metin düzenleme. Plan: [PLAN.md](PLAN.md), kararlar: [DECISIONS.md](DECISIONS.md).
+**Durum:** adım 4/7 tamam, **ilk hedef (MVP) çalışıyor**: yazılı şekil, boş şekil ve aralarında ok; renk, tür, silme, geri al/yinele, kaydırma ve yakınlaştırma. Sırada: kaydet/aç (adım 5), sonra resim ekleme. Plan: [PLAN.md](PLAN.md), kararlar: [DECISIONS.md](DECISIONS.md).
+
+**Kullanım:** *Şekil ekle*; şekle çift tıkla (ya da Enter) yazı; *Ok* aracıyla (O) bir şekilden diğerine sürükle ya da iki şekle sırayla tıkla; boşluğu sürükle = kaydır, teker = yakınlaştır, F = hepsini göster; Delete = sil, Ctrl+Z / Ctrl+Y = geri al / yinele; Esc = vazgeç.
 
 ## Nasıl yapılıyor
 - **Çekirdek (C++17):** şekiller, oklar, geri al/yinele, dosya biçimi, ileride öneri motoru.
@@ -48,4 +50,4 @@ cmake --build build --config Debug
 ctest --test-dir build -C Debug --output-on-failure
 ```
 
-111 test; rastgele işlem dizileri, bilerek bozulmuş kodu yakalama denemeleri ve her kararın gerekçesi [DECISIONS.md](DECISIONS.md)'de.
+119 test; rastgele işlem dizileri, bilerek bozulmuş kodu yakalama denemeleri ve her kararın gerekçesi [DECISIONS.md](DECISIONS.md)'de.
