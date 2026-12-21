@@ -38,4 +38,18 @@ int hr_redo();
 
 // Haritanın çizilecek hali (JSON). Dönen metin bir sonraki çağrıya kadar geçerlidir.
 const char* hr_state_json();
+
+// --- Kaydet / aç ---
+// Dosya metni (UTF-8 JSON, biçim: serialize.hpp). Dönen metin bir sonraki çağrıya kadar geçerlidir.
+const char* hr_save_json();
+
+// Yükleme iki adımdır; dev dosya yığına sığmasın diye metin ara belleğe baytlarla yazılır:
+//   1) p = hr_buffer(n)   n baytlık yer ayırır (n çok büyükse ya da negatifse nullptr)
+//   2) JavaScript n baytı p'ye yazar
+//   3) hr_load_buffer(n)  ayrıştırır; başarılıysa haritanın yerine geçer (geçmiş SIFIRLANIR)
+// Başarısızsa 0 döner, harita ve geçmiş HİÇ değişmez, nedeni hr_last_error() verir.
+// Ara bellek her yüklemeden sonra boşaltılır; yüklemeden önce hr_buffer yeniden çağrılmalı.
+char* hr_buffer(int size);
+int hr_load_buffer(int length);
+const char* hr_last_error();  // son yüklemenin hata metni; başarıda boş
 }

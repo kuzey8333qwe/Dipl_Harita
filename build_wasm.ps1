@@ -1,4 +1,4 @@
-# Cekirdegi WebAssembly'ye derler: web\wasm\harita_core.js + .wasm
+﻿# Cekirdegi WebAssembly'ye derler: web\wasm\harita_core.js + .wasm
 # emsdk yolu farkliysa: $env:EMSDK = 'D:\yol\emsdk'
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
@@ -17,7 +17,9 @@ $sources = 'src\shape.cpp', 'src\geometry.cpp', 'src\document.cpp', 'src\editor.
 $ErrorActionPreference = 'Continue'
 & $emcc -std=c++17 -O2 -Wall -Wextra -Wpedantic @sources `
     -sMODULARIZE -sEXPORT_NAME=createHarita '-sENVIRONMENT=web,node' `
-    -sALLOW_MEMORY_GROWTH -sEXPORTED_RUNTIME_METHODS=ccall `
+    -sALLOW_MEMORY_GROWTH '-sEXPORTED_RUNTIME_METHODS=ccall,HEAPU8' `
     -o web\wasm\harita_core.js
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path web\wasm\harita_core.wasm)) { throw "emcc basarisiz ($LASTEXITCODE)" }
 Write-Host 'Tamam: web\wasm\harita_core.js'
+
+

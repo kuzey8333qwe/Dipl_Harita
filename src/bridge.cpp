@@ -5,8 +5,11 @@
 #include <locale>
 #include <sstream>
 #include <string>
+#include <string_view>
+#include <vector>
 
 #include "editor.hpp"
+#include "serialize.hpp"
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
@@ -23,20 +26,22 @@ harita::Editor& editor() {
 }
 
 // Metin JSON dizgisine kaçışlanarak yazılır; yoksa içindeki " ya da \ çıktıyı bozar.
+// Kaçış kuralı dosya yazıcısıyla ortaktır (serialize.cpp): iki yerde iki farklı kaçış olmasın.
 void write_string(std::ostream& out, const std::string& text) {
-    out << '"';
-    for (char c : text) {
-        if (c == '"' || c == '\\') {
-            out << '\\' << c;
-        } else if (static_cast<unsigned char>(c) < 0x20) {
-            char escaped[8];
-            std::snprintf(escaped, sizeof escaped, "\\u%04x", static_cast<unsigned char>(c));
-            out << escaped;
-        } else {
-            out << c;
-        }
-    }
-    out << '"';
+    std::string escaped;
+    harita::append_json_string(escaped, text);
+    out << escaped;
+}
+
+// Dosyadan yükleme için ortak ara bellek: JavaScript baytları buraya yazar, çekirdek buradan okur.
+std::vector<char>& load_buffer() {
+    static std::vector<char> buffer;
+    return buffer;
+}
+
+std::string& last_error() {
+    static std::string message;
+    return message;
 }
 
 void write_color(std::ostream& out, const harita::Color& color) {
@@ -108,6 +113,41 @@ HR_EXPORT int hr_cancel_gesture() { return editor().cancel_gesture(); }
 
 HR_EXPORT int hr_undo() { return editor().undo(); }
 HR_EXPORT int hr_redo() { return editor().redo(); }
+
+HR_EXPORT const char* hr_save_json() {
+    static std::string json;  // dönen işaretçi yaşasın diye kalıcı
+    json = harita::to_json(editor().doc());
+    return json.c_str();
+}
+
+HR_EXPORT char* hr_buffer(int size) {
+    if (size < 0 || static_cast<std::size_t>(size) > harita::kMaxFileBytes) return nullptr;
+    load_buffer().assign(static_cast<std::size_t>(size) + 1, '\0');  // +1: boş dosyada da geçerli işaretçi
+    return load_buffer().data();
+}
+
+HR_EXPORT int hr_load_buffer(int length) {
+    std::vector<char>& buffer = load_buffer();
+    const auto release = [&] { std::vector<char>().swap(buffer); };  // büyük ara belleği tutma
+
+    if (length < 0 || static_cast<std::size_t>(length) + 1 > buffer.size()) {
+        last_error() = "Dosya okunamadı: ara bellek hazır değil.";
+        release();
+        return 0;
+    }
+    std::string error;
+    auto doc = harita::from_json(std::string_view(buffer.data(), static_cast<std::size_t>(length)), &error);
+    release();
+    if (!doc) {
+        last_error() = error;  // harita değişmedi: eski belge ve geçmiş olduğu gibi
+        return 0;
+    }
+    editor() = harita::Editor(std::move(*doc));
+    last_error().clear();
+    return 1;
+}
+
+HR_EXPORT const char* hr_last_error() { return last_error().c_str(); }
 
 HR_EXPORT const char* hr_state_json() {
     static std::string json;  // dönen işaretçi yaşasın diye işlevin dışında da kalıcı

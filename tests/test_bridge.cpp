@@ -1,9 +1,19 @@
+#include <cstring>
 #include <string>
 
 #include "bridge.hpp"
 #include "mini_test.hpp"
+#include "serialize.hpp"
 
 namespace {
+// JavaScript'in yaptığı iki adım: ara belleğe baytları yaz, yüklemeyi iste. -1: ara bellek verilmedi.
+int load(const std::string& text) {
+    char* buffer = hr_buffer(static_cast<int>(text.size()));
+    if (buffer == nullptr) return -1;
+    std::memcpy(buffer, text.data(), text.size());
+    return hr_load_buffer(static_cast<int>(text.size()));
+}
+
 const char* const kEmpty = "{\"shapes\":[],\"arrows\":[],\"canUndo\":false,\"canRedo\":false}";
 std::string state() { return hr_state_json(); }
 bool contains(const std::string& text, const std::string& part) {
@@ -162,4 +172,89 @@ TEST(bridge_drag_moves_and_cancel_restores) {
     CHECK_EQ(1, hr_end_gesture());
     CHECK(contains(state(), "\"x\":30,\"y\":40"));
     CHECK_EQ(0, hr_end_gesture());
+}
+
+// --- Kaydet / aç ---
+
+TEST(bridge_save_then_load_roundtrip) {
+    hr_reset();
+    const int a = hr_add_shape(1, 10, 20.5, 160, 80);
+    const int b = hr_add_shape(2, 300, 20, 120, 80);
+    hr_set_text(a, "Ana \"fikir\"\nikinci satır ş");
+    hr_set_fill(b, 0xbbf7d0);
+    hr_add_arrow(a, b);
+    const std::string saved = hr_save_json();
+    const std::string drawn = state();
+
+    hr_reset();
+    CHECK_EQ(1, load(saved));
+    CHECK(std::string(hr_save_json()) == saved);  // aynı dosya
+    CHECK(contains(state(), "\"arrows\":[{\"id\":3"));
+    CHECK(contains(state(), "\"fill\":\"#bbf7d0\""));
+    CHECK(std::string(hr_last_error()).empty());
+    // Çizim bilgisi aynı; tek fark geri al geçmişi (yüklemeyle sıfırlanır)
+    CHECK(drawn.substr(0, drawn.find("\"canUndo\"")) == state().substr(0, state().find("\"canUndo\"")));
+}
+
+TEST(bridge_load_replaces_the_map_and_clears_history) {
+    hr_reset();
+    const std::string empty_file = hr_save_json();
+    hr_add_shape(0, 0, 0, 10, 10);
+    hr_add_shape(0, 50, 0, 10, 10);
+    const std::string two = hr_save_json();
+
+    hr_reset();
+    hr_add_shape(0, 0, 0, 99, 99);  // geçmişi olan, yüklenecekten farklı bir harita
+    CHECK_EQ(1, load(two));
+    CHECK(contains(state(), "\"canUndo\":false,\"canRedo\":false"));
+    CHECK_EQ(0, hr_undo());  // yüklemeden öncesine dönülmez
+    CHECK(!contains(state(), "\"w\":99"));
+    CHECK_EQ(3, hr_add_shape(0, 0, 0, 10, 10));  // sayaç dosyadan devam eder: kimlikler tekrar etmez
+
+    CHECK_EQ(1, load(empty_file));
+    CHECK(state() == kEmpty);
+}
+
+TEST(bridge_failed_load_changes_nothing) {
+    hr_reset();
+    const int id = hr_add_shape(0, 0, 0, 100, 100);
+    hr_set_text(id, "kalmalı");
+    const std::string before = state();
+
+    CHECK_EQ(0, load("bu bir dosya değil"));
+    CHECK(!std::string(hr_last_error()).empty());
+    CHECK(state() == before);  // harita da geçmiş de aynı
+    CHECK_EQ(1, hr_undo());    // geri al hâlâ çalışır
+    CHECK_EQ(1, hr_redo());
+
+    CHECK_EQ(0, load(std::string(hr_save_json()).replace(0, 1, "[")));  // bozulmuş geçerli dosya
+    CHECK(state() == before);
+
+    CHECK_EQ(1, load(hr_save_json()));  // sonra başarılı yükleme hata metnini siler
+    CHECK(std::string(hr_last_error()).empty());
+}
+
+TEST(bridge_load_buffer_rules) {
+    hr_reset();
+    hr_add_shape(0, 0, 0, 10, 10);
+    const std::string before = state();
+
+    CHECK(hr_buffer(-1) == nullptr);
+    CHECK(hr_buffer(static_cast<int>(harita::kMaxFileBytes) + 1) == nullptr);
+    CHECK(hr_buffer(0) != nullptr);                  // boş dosya: işaretçi var, yükleme reddeder
+    CHECK_EQ(0, hr_load_buffer(0));
+    CHECK_EQ(0, hr_load_buffer(5));                  // ara bellek boşaltılmıştı: ayrılandan uzun okuma yok
+    CHECK_EQ(0, hr_load_buffer(-1));
+    CHECK(hr_buffer(4) != nullptr);
+    CHECK_EQ(0, hr_load_buffer(5));                  // ayrılandan fazlası istenemez
+    CHECK(!std::string(hr_last_error()).empty());
+    CHECK(state() == before);
+}
+
+TEST(bridge_load_rejects_embedded_nul) {
+    hr_reset();
+    std::string file = hr_save_json();
+    file.insert(file.size() / 2, 1, '\0');
+    CHECK_EQ(0, load(file));
+    CHECK_EQ(0, load(std::string(hr_save_json()) + std::string(1, '\0')));  // sondaki NUL de fazlalık
 }
