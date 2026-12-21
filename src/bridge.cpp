@@ -1,5 +1,6 @@
 #include "bridge.hpp"
 
+#include <cstdint>
 #include <cstdio>
 #include <locale>
 #include <sstream>
@@ -44,6 +45,15 @@ void write_color(std::ostream& out, const harita::Color& color) {
     out << hex;
 }
 
+// Dışarıdan gelen sayılar enum'a ya da renge çevrilmeden önce aralıkta mı diye bakılır.
+bool valid_kind(int kind) { return kind >= 0 && kind <= 2; }
+bool valid_rgb(int rgb) { return rgb >= 0 && rgb <= 0xFFFFFF; }
+
+harita::Color color_from(int rgb) {
+    return {static_cast<std::uint8_t>((rgb >> 16) & 0xFF),
+            static_cast<std::uint8_t>((rgb >> 8) & 0xFF), static_cast<std::uint8_t>(rgb & 0xFF)};
+}
+
 }  // namespace
 
 extern "C" {
@@ -51,25 +61,53 @@ extern "C" {
 HR_EXPORT void hr_reset() { editor() = harita::Editor{}; }
 
 HR_EXPORT int hr_add_shape(int kind, double x, double y, double w, double h) {
-    if (kind < 0 || kind > 2) return 0;  // geçersiz sayıyı enum'a çevirme
+    if (!valid_kind(kind)) return 0;  // geçersiz sayıyı enum'a çevirme
     const auto id = editor().add_shape(static_cast<harita::ShapeKind>(kind), x, y, w, h);
     return id ? *id : harita::kNoId;
 }
+
+HR_EXPORT int hr_add_arrow(int from, int to) {
+    const auto id = editor().add_arrow(from, to);
+    return id ? *id : harita::kNoId;
+}
+
+HR_EXPORT int hr_remove(int id) { return editor().remove_shape(id) || editor().remove_arrow(id); }
 
 HR_EXPORT int hr_set_text(int id, const char* utf8) {
     return utf8 != nullptr && editor().set_text(id, utf8);
 }
 
+HR_EXPORT int hr_set_kind(int id, int kind) {
+    return valid_kind(kind) && editor().set_kind(id, static_cast<harita::ShapeKind>(kind));
+}
+
+HR_EXPORT int hr_set_fill(int id, int rgb) {
+    if (rgb == -1) return editor().set_fill(id, std::nullopt);
+    return valid_rgb(rgb) && editor().set_fill(id, color_from(rgb));
+}
+
+HR_EXPORT int hr_set_stroke(int id, int rgb) {
+    return valid_rgb(rgb) && editor().set_stroke(id, color_from(rgb));
+}
+
 HR_EXPORT int hr_move_to(int id, double x, double y) { return editor().move_to(id, x, y); }
+HR_EXPORT int hr_resize(int id, double w, double h) { return editor().resize(id, w, h); }
 
 HR_EXPORT int hr_shape_at(double x, double y) {
     const harita::Hit hit = editor().doc().hit_test({x, y}, 0);
     return hit.kind == harita::HitKind::Shape ? hit.id : harita::kNoId;
 }
 
+HR_EXPORT int hr_hit(double x, double y, double arrow_tolerance) {
+    return editor().doc().hit_test({x, y}, arrow_tolerance).id;  // hiçbir şey yoksa kNoId
+}
+
 HR_EXPORT int hr_begin_gesture() { return editor().begin_gesture(); }
 HR_EXPORT int hr_end_gesture() { return editor().end_gesture(); }
 HR_EXPORT int hr_cancel_gesture() { return editor().cancel_gesture(); }
+
+HR_EXPORT int hr_undo() { return editor().undo(); }
+HR_EXPORT int hr_redo() { return editor().redo(); }
 
 HR_EXPORT const char* hr_state_json() {
     static std::string json;  // dönen işaretçi yaşasın diye işlevin dışında da kalıcı
@@ -95,7 +133,24 @@ HR_EXPORT const char* hr_state_json() {
         out << '}';
         separator = ",";
     }
-    out << "]}";
+
+    // Okun çizileceği doğruyu çekirdek hesaplar; yön yoksa (merkezler çakışık) "line" null olur.
+    out << "],\"arrows\":[";
+    separator = "";
+    for (const harita::Arrow& arrow : editor().doc().arrows()) {
+        out << separator << "{\"id\":" << arrow.id << ",\"from\":" << arrow.from
+            << ",\"to\":" << arrow.to << ",\"line\":";
+        if (const auto line = editor().doc().arrow_segment(arrow.id)) {
+            out << '[' << line->a.x << ',' << line->a.y << ',' << line->b.x << ',' << line->b.y
+                << ']';
+        } else {
+            out << "null";
+        }
+        out << '}';
+        separator = ",";
+    }
+    out << "],\"canUndo\":" << (editor().can_undo() ? "true" : "false")
+        << ",\"canRedo\":" << (editor().can_redo() ? "true" : "false") << '}';
 
     json = out.str();
     return json.c_str();
