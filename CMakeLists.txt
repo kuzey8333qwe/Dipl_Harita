@@ -18,6 +18,7 @@ add_library(harita_core STATIC
   src/geometry.cpp
   src/document.cpp
   src/editor.cpp
+  src/serialize.cpp
   src/bridge.cpp
 )
 target_include_directories(harita_core PUBLIC src)
@@ -36,6 +37,7 @@ add_executable(harita_tests
   tests/test_editor.cpp
   tests/test_bridge.cpp
   tests/test_load.cpp
+  tests/test_serialize.cpp
 )
 target_link_libraries(harita_tests PRIVATE harita_core)
 add_test(NAME harita_tests COMMAND harita_tests)

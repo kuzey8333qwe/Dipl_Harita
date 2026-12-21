@@ -11,7 +11,7 @@ $env:EM_CONFIG = "$emsdk\.emscripten"
 
 New-Item -ItemType Directory -Force web\wasm | Out-Null
 Remove-Item web\wasm\harita_core.* -ErrorAction SilentlyContinue
-$sources = 'src\shape.cpp', 'src\geometry.cpp', 'src\document.cpp', 'src\editor.cpp', 'src\bridge.cpp'
+$sources = 'src\shape.cpp', 'src\geometry.cpp', 'src\document.cpp', 'src\editor.cpp', 'src\serialize.cpp', 'src\bridge.cpp'
 
 # emcc uyarilari stderr'e yazar; basariyi cikis koduna bakarak anliyoruz
 $ErrorActionPreference = 'Continue'
