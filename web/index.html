@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Dipl_Harita</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <h1>Dipl_Harita</h1>
+        <button id="add" type="button" disabled>Şekil ekle</button>
+        <select id="kind" aria-label="Şekil türü">
+            <option value="1">Yuvarlak köşeli</option>
+            <option value="0">Dikdörtgen</option>
+            <option value="2">Elips</option>
+        </select>
+        <p id="status" role="status">Yükleniyor…</p>
+    </header>
+    <svg id="canvas" aria-label="Harita tuvali"></svg>
+    <script src="wasm/harita_core.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
