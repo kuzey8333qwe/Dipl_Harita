@@ -3,3 +3,4 @@ build-wasm/
 .vs/
 *.user
 node_modules/
+web/wasm/
