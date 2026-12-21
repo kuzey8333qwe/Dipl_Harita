@@ -58,9 +58,12 @@ Ok      { id, kaynak_şekil_id, hedef_şekil_id, uç (ok ucu var/yok) }
 | 1 | **Çekirdek model:** `Belge`, `Şekil`, kimlik üretimi, ekle/sil/taşı/metin değiştir + CMake + testler (`mini_test` Dipl_Ajanda'dan alınır) | Test geçen belge modeli |
 | 2 | **Oklar ve geometri:** `Ok`, kenar kesişim hesabı, isabet testi (`hit_test`), şekil silince oklar, **geri al/yinele** (komut yığını) | Test geçen ok mantığı |
 | 3 | **WebAssembly + ilk arayüz:** `extern "C"` arayüz, `emcc` derlemesi, sayfada şekil çizimi (SVG), "şekil ekle" düğmesi, sürükleyerek taşıma | **Ekranda görünen ilk şekiller** |
-| 4 | **Ok aracı + tuval:** iki şekil arasında ok çizme, kaydırma ve yakınlaştırma, çift tıkla metin düzenle, fare + dokunmatik (pointer events) | **MVP tamam** (yazılı şekil + boş şekil + ok) |
+| 4 | **Ok aracı + tuval:** iki şekil arasında ok çizme, çift tıkla metin düzenle, **renk ve şekil türü**, silme, geri al/yinele, kaydırma ve yakınlaştırma, fare + dokunmatik (pointer events) | **MVP tamam** (yazılı şekil + boş şekil + ok) |
 | 5 | **Kaydet/yükle:** sürümlü JSON biçimi, dosya aç/kaydet, bozuk ve kötü niyetli dosyaya dayanıklılık + testler | Haritayı kapatıp açabilme |
-| 6 | **Cila:** renk ve şekil türü seçici, PNG/SVG dışa aktarma, PWA (çevrimdışı, telefona kurulur), README, GitHub Pages | Canlı demo bağlantısı |
+| 6 | **Resim ekleme:** yalnız PNG/JPEG/WebP (SVG yok: içinde kod taşıyabilir), boyut sınırı; resimler belgeden ayrı tutulur, şekil yalnız resmin numarasını taşır (geri al kopyaları şişmesin) | Şekillerde görsel |
+| 7 | **Cila:** PNG/SVG dışa aktarma, PWA (çevrimdışı, telefona kurulur), README, GitHub Pages | Canlı demo bağlantısı |
+
+22 Ara'da sıra değişti (Kuzey onayı): renk, silme ve geri al 4. adıma alındı; resim ekleme Faz 2'den 6. adıma geldi.
 
 **İlerleme (20 Ara):** adım 1 ✅ (4 commit, 37 test) · adım 2 ✅ (4 commit, 105 test) · adım 3 ✅ (21 Ara; 4 commit, 111 test + wasm testi) · adım 4 sırada.
 
@@ -75,12 +78,12 @@ Ok      { id, kaynak_şekil_id, hedef_şekil_id, uç (ok ucu var/yok) }
    - Yaprak şekillerinde görsel yoksa: "Bir simge ya da resim ekle."
    - Şekiller üst üste bindiyse: "Aralarını aç."
 2. **Öğretici:** ilk açılışta, kendisi de bir zihin haritası olan "Başlangıç" haritası açılır; adım adım görevlerle (şekil koy, ok çıkar, renk ver) uygulamayı öğretir.
-3. Görsel/resim ekleme, simgeler, renk temaları.
+3. Simgeler, renk temaları (resim ekleme 6. adıma alındı).
 4. Çoklu seçim, hizalama, otomatik yerleşim ("düzenle" düğmesi).
 5. Markdown/Obsidian içe aktarma (başlıklardan harita).
 6. Çok daha sonra: isteğe bağlı bulut senkronu (Supabase) ve yapay zekâ önerileri (anahtar güvenliği ayrı iş).
 
-## 6. Değişiklik önerileri (kararını bekliyorum)
+## 6. Değişiklik önerileri (20 Ara'da hepsi kabul edildi)
 
 | # | Öneri | Gerekçe |
 | --- | --- | --- |
@@ -101,10 +104,9 @@ Ok      { id, kaynak_şekil_id, hedef_şekil_id, uç (ok ucu var/yok) }
 | WebAssembly/araç zinciri sürtünmesi | 20 Ara'da doğrulandı; 3. adımda yedek plan var |
 | Dokunmatikte sürükleme sayfayı kaydırır | `touch-action: none`, 4. adımda testle |
 | Metin genişliği (şekle sığmama) | İlk sürümde sabit boyut, kullanıcı boyutlandırır; otomatik sığdırma sonra |
-| Telefonda klavye açılınca ekran daralır | 6. adımda ayrıca ele alınır |
+| Telefonda klavye açılınca ekran daralır | 7. adımda ayrıca ele alınır |
 | Kapsam şişmesi | MVP'nin tanımı §2'dir; yeni istek Faz 2 listesine yazılır |
 
 ## 8. Açık sorular
 
 - Proje adı: `Dipl_Harita` (öneri, değişebilir).
-- Ö1-Ö9 için kabul/ret.
