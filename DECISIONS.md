@@ -74,12 +74,24 @@ Yazı tipini yalnız tarayıcı bilir. Arayüz geçici bir `<text>` çizip kutus
 ## 22. Yazı hep düz metin
 Şekil yazısı SVG'ye `textContent` ile girer (`<b>x</b>` yazılırsa ekranda aynen `<b>x</b>` görünür; denendi). Satırlar ayrı `<tspan>`'dır, çünkü SVG satır kaydırmaz.
 
+## 23. Dosya biçimi: sürümlü, belirli, yalnız belge
+`{"format":"dipl-harita","version":1,"nextId":N,"shapes":[...],"arrows":[...]}`, girintili ve alan sırası sabit: aynı belge her zaman aynı baytları verir (git farkı okunur, "kaydedilmemiş değişiklik var mı" sorusu iki metni karşılaştırarak cevaplanır). Sayılar en kısa gidiş-dönüş hassasiyetiyle yazılır (%.15-17g): kaydet-aç ondalıkları bozmaz (testte bit bit aynı). `nextId` dosyada saklanır; yoksa silinen en büyük kimlik yeniden verilir ve eski bir ok yanlış şekle bağlanırdı. Görünüm (kaydırma/ölçek) dosyaya yazılmaz (karar 19). Eski sürüm dosyaları okumak için `version` var: **biçim değişirse sürümü artır, eskisini de oku**; daha yeni sürüm "daha yeni sürümle kaydedilmiş" diye açıkça reddedilir. `tests` içindeki "biçim kararlı" testi biçim yanlışlıkla değişirse düşer. Bilinmeyen alanlar yok sayılır (ileriye uyum), eksik zorunlu alan reddedilir.
+
+## 24. Kötü niyetli dosyaya karşı: sıkı okuyucu, hepsi ya da hiçbiri
+Okuyucu bizim yazdığımız biçimi okur, "JSON'a benzer her şeyi" değil. Elle yazılmış ayrıştırıcı (yığın taşmasın diye özyineleme sınırı), sınırlar: dosya 32 MB, iç içelik 16, toplam değer 250.000, bir nesnede 64 alan, sayı 64 karakter, şekil/ok/metin sınırları (karar 4); aynı alanın iki kez yazılması reddedilir (iki okuyucu iki farklı şey görmesin); ham denetim karakteri, geçersiz UTF-8 (kısa yazımlar, vekil yarıları, U+10FFFF üstü), tek başına vekil `\uD800` ve **NUL** (`\u0000` dahil) reddedilir; sayı JSON dilbilgisine uymalı ve sonlu olmalı. Okuma sonunda `Document::from_parts` kimlik tekrarı, sayaç, ok uçları, aynı yönde ikinci ok gibi tutarlılığı ayrıca denetler: dosya yüzünden belge **geçersiz bir hâle girmez**. Yükleme ya tamamen başarılıdır ya da harita ve geri al geçmişi hiç değişmez. Hata metni Türkçedir ve satır numarası verir. Başarılı yüklemede geri al geçmişi sıfırlanır (dosya yeni bir başlangıçtır). **Bozma denemesi:** 30 koruma tek tek kaldırıldı; 29'unda test düştü, kalan (UTF-8 çözücüde "dizi yarım" sınırı) denk: `std::string` sonundaki `'\0'` da aynı sonucu verir, koruma `string_view`'a geçilirse gerekli olur, o yüzden duruyor. İlk turda 4 koruma yakalanmadı (başka bir katman aynı hatayı yakaladığı için); okuyucunun kendi korumaları artık bilinmeyen alanlarda da sınanıyor.
+
+## 25. Yükleme ara belleği: dev dosya yığına sığmaz
+`ccall` ile 'string' vermek metni **yığına** koyar; 32 MB'lık dosya yığını taşırdı. Bu yüzden iki adım: `hr_buffer(n)` çekirdekte yer ayırır, JavaScript baytları `HEAPU8`'e yazar, `hr_load_buffer(n)` okur ve ara belleği hemen boşaltır. İnce nokta: `HEAPU8` bellek büyüyünce **yeni bir görünümle değişir**; `hr_buffer`'dan önce alınan görünüm eskir, o yüzden her seferinde ondan sonra okunur. Arayüz dosyayı belleğe almadan önce boyutuna bakıp 32 MB üstünü keser; çekirdek yine de kendi sınırını denetler (arayüze güvenilmez). Dosya `TextDecoder` ile metne çevrilmez: baytlar çekirdeğe gider, UTF-8'i çekirdek denetler (tek doğruluk kaynağı). Başındaki UTF-8 BOM atılır.
+
+## 26. Kaydedilmemiş değişiklik = son kaydedilen metinle şimdiki metin farklı
+Ayrı bir "kirli" bayrağı tutmak geri alınca yanlış kalır (değiştir, geri al: hâlâ kirli görünür). Bunun yerine son kaydedilen/açılan dosya metni saklanır ve şimdikiyle karşılaştırılır (karar 23 belirli çıktı verdiği için doğru). Sayfa kapanırken ve **Aç** ile üstüne yazarken yalnız gerçekten fark varsa sorar. Tarayıcı güvenliği gereği "Kaydet" bir indirmedir: dosyayı nereye yazacağı tarayıcıda (indirme klasörü ya da "nereye kaydedilsin" penceresi). Uygulamanın kaydın gerçekten diske yazıldığını bilmesi mümkün değildir; "kaydedildi" yerine "indirmeye gönderildi" denir.
+
 ## Bilinen eksikler ve sınırlar
-- Metnin geçerli UTF-8 olup olmadığı henüz denetlenmiyor; dosyadan yükleme (adım 5) bunu reddetmeli.
 - Üst üste binen şekillerde ok çok kısa ya da ters çıkabilir; çekirdek bunu çizilebilir bırakır. Faz 2 öneri motoru "aralarını aç" diyecek.
 - İki şeklin merkezi aynıysa okun yönü yoktur (`std::nullopt`); arayüz oku çizmez.
 - Geri al, tüm belgeyi kopyalar: 10.000 şekilde her komut kopya maliyetlidir. Gerekirse komut desenine geçilir (karar 12).
-- **Kaydetme henüz yok:** sayfa kapanınca harita gider (şekil varken tarayıcı uyarır). Adım 5.
+- Kaydet bir indirmedir (karar 26): her kayıt yeni dosya adı alabilir (`harita (1).json`); sayfa dosyayı doğrudan üzerine yazamaz. Gerekirse sonra File System Access API (yalnız Chromium).
+- Resimler henüz yok; adım 6'da dosya biçimi sürüm 2 olabilir (karar 23: eskisi de okunur).
 - Şekli elle yeniden boyutlandırma (tutamaç) yok; boyut yalnız yazıya göre büyür.
 - Her harekette bütün durum yeniden okunup çizilir (karar 15); yüzlerce şekilde sorun yok, binlercesinde ölçülüp bakılmalı.
 - Telefonda gerçek dokunmatik denenmedi: kıstırma ve çift dokunma sentetik olaylarla sınandı, parmakla değil.

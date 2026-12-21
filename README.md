@@ -2,7 +2,7 @@
 
 Özgür bir zihin haritası uygulaması: şekil koy, içine yazı yaz, şekilleri okla bağla. Web, PC ve telefonda aynı kodla çalışır.
 
-**Durum:** adım 4/7 tamam, **ilk hedef (MVP) çalışıyor**: yazılı şekil, boş şekil ve aralarında ok; renk, tür, silme, geri al/yinele, kaydırma ve yakınlaştırma. Sırada: kaydet/aç (adım 5), sonra resim ekleme. Plan: [PLAN.md](PLAN.md), kararlar: [DECISIONS.md](DECISIONS.md).
+**Durum:** adım 5/7 tamam: yazılı şekil, boş şekil ve aralarında ok; renk, tür, silme, geri al/yinele, kaydırma ve yakınlaştırma; **kaydet/aç** (sürümlü JSON, bozuk ve kötü niyetli dosyaya dayanıklı). Sırada: resim ekleme (adım 6), sonra cila. Plan: [PLAN.md](PLAN.md), kararlar: [DECISIONS.md](DECISIONS.md).
 
 **Kullanım:** *Şekil ekle*; şekle çift tıkla (ya da Enter) yazı; *Ok* aracıyla (O) bir şekilden diğerine sürükle ya da iki şekle sırayla tıkla; boşluğu sürükle = kaydır, teker = yakınlaştır, F = hepsini göster; Delete = sil, Ctrl+Z / Ctrl+Y = geri al / yinele; Esc = vazgeç.
 
@@ -31,6 +31,10 @@ ed.undo();
 
 Geçersiz değer (NaN, sınır dışı, çok uzun metin) reddedilir ve belge olduğu gibi kalır. Şekil silinince ona bağlı oklar da silinir.
 
+## Kaydet ve aç
+
+Araç çubuğunda **Kaydet** (Ctrl+S) `harita.json` indirir, **Aç** (Ctrl+O) bir dosya seçtirir; dosyayı pencereye sürükleyip bırakmak da açar. Biçim okunabilir bir JSON'dur (`format`, `version`, `nextId`, `shapes`, `arrows`), her kayıtta aynı belge aynı baytları verir. Bozuk, çok büyük, daha yeni sürümden ya da kasıtlı bozulmuş bir dosya Türkçe bir hata metniyle reddedilir ve harita olduğu gibi kalır. Kaydedilmemiş değişiklik varken sayfayı kapatmak ya da üstüne dosya açmak önce sorar.
+
 ## Tarayıcıda çalıştırma
 
 [emsdk](https://emscripten.org) gerekir (betik `C:\Projeler\emsdk` ya da `$env:EMSDK` yolunu kullanır).
@@ -50,4 +54,4 @@ cmake --build build --config Debug
 ctest --test-dir build -C Debug --output-on-failure
 ```
 
-119 test; rastgele işlem dizileri, bilerek bozulmuş kodu yakalama denemeleri ve her kararın gerekçesi [DECISIONS.md](DECISIONS.md)'de.
+162 test (+ `node tests/wasm_test.js`); rastgele işlem dizileri, rastgele bozulmuş dosyalar, bilerek bozulmuş kodu yakalama denemeleri ve her kararın gerekçesi [DECISIONS.md](DECISIONS.md)'de.
