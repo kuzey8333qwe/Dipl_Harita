@@ -27,6 +27,12 @@ const zoomOutButton = document.getElementById('zoom-out');
 const fitButton = document.getElementById('fit');
 const zoomLabel = document.getElementById('zoom-label');
 
+const openButton = document.getElementById('open');
+const saveButton = document.getElementById('save');
+const fileInput = document.getElementById('file');
+
+const MAX_FILE_BYTES = 32 * 1024 * 1024; // çekirdekteki kMaxFileBytes ile aynı; üstü hiç okunmaz
+const FILE_NAME = 'harita.json';
 const DOUBLE_TAP_MS = 400;
 const DOUBLE_TAP_DISTANCE = 24;
 const MIN_SCALE = 0.2;
@@ -52,6 +58,58 @@ function start(core) {
     let editing = 0; // yazısı düzenlenen şeklin kimliği
     let lastTap = null; // çift tıklama/dokunma için önceki tıklama
     let shownSelection = 0; // tür kutusu en son hangi seçime göre ayarlandı
+
+    // --- Dosya: kaydet / aç ---
+    // "Kaydedilmemiş değişiklik var mı" sorusu, son kaydedilen/açılan dosya metniyle şimdikini
+    // karşılaştırarak cevaplanır (ayrı bir "kirli" bayrağı tutmak, geri alınca yanlış kalırdı).
+    const currentFile = () => core.ccall('hr_save_json', 'string', [], []);
+    let cleanFile = currentFile();
+    const isDirty = () => currentFile() !== cleanFile;
+
+    function saveFile() {
+        const text = currentFile();
+        const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = FILE_NAME;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        cleanFile = text;
+        render(`${FILE_NAME} indirmeye gönderildi (tarayıcı konum sorabilir).`);
+    }
+
+    async function openFile(file) {
+        if (!file) return;
+        // Çekirdek de denetler; ama dev dosyayı belleğe almadan önce burada kesmek daha ucuz.
+        if (file.size > MAX_FILE_BYTES) return render('Dosya çok büyük (en çok 32 MB).');
+        if (isDirty() && !confirm('Kaydedilmemiş değişiklikler var; dosya açılınca silinecek. Devam edilsin mi?')) {
+            return;
+        }
+        let bytes;
+        try {
+            bytes = new Uint8Array(await file.arrayBuffer());
+        } catch (error) {
+            console.error(error);
+            return render('Dosya okunamadı.');
+        }
+        if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) bytes = bytes.subarray(3); // BOM
+        const pointer = call('hr_buffer', bytes.length);
+        if (pointer === 0) return render('Dosya çok büyük (en çok 32 MB).');
+        core.HEAPU8.set(bytes, pointer); // hr_buffer'dan SONRA oku: bellek büyüdüyse görünüm yenilenmiştir
+        if (call('hr_load_buffer', bytes.length) !== 1) {
+            return render(core.ccall('hr_last_error', 'string', [], [])); // harita değişmedi
+        }
+        closeEditor(false);
+        selected = 0;
+        lastTap = null;
+        state = readState();
+        cleanFile = currentFile();
+        fitView();
+        setMode('select');
+        render(`Açıldı: ${file.name} (${state.shapes.length} şekil, ${state.arrows.length} ok)`);
+    }
 
     const findShape = (id) => state.shapes.find((s) => s.id === id);
     const findArrow = (id) => state.arrows.find((a) => a.id === id);
@@ -385,6 +443,8 @@ function start(core) {
         if (event.ctrlKey || event.metaKey) {
             if (key === 'z') history(event.shiftKey ? 'hr_redo' : 'hr_undo');
             else if (key === 'y') history('hr_redo');
+            else if (key === 's') saveFile();
+            else if (key === 'o') fileInput.click();
             else return; // tarayıcının öteki kısayollarına dokunma
         } else if (key === 'delete' || key === 'backspace') {
             removeSelected();
@@ -415,11 +475,25 @@ function start(core) {
         event.stopPropagation();
     });
     editor.addEventListener('blur', () => closeEditor(true));
-    // Kaydetme henüz yok (adım 5): sayfa yanlışlıkla kapanırsa harita gitmesin.
+    // Sayfa kapanırken yalnız kaydedilmemiş değişiklik varsa uyar.
     window.addEventListener('beforeunload', (event) => {
-        if (state.shapes.length === 0) return;
+        if (!isDirty()) return;
         event.preventDefault();
         event.returnValue = '';
+    });
+
+    saveButton.addEventListener('click', saveFile);
+    openButton.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', () => {
+        const file = fileInput.files[0];
+        fileInput.value = ''; // aynı dosya yeniden seçilince de "change" gelsin
+        openFile(file);
+    });
+    // Dosyayı pencereye sürükleyip bırakmak da açar (yoksa tarayıcı dosyayı kendi açardı).
+    window.addEventListener('dragover', (event) => event.preventDefault());
+    window.addEventListener('drop', (event) => {
+        event.preventDefault();
+        openFile(event.dataTransfer?.files?.[0]);
     });
 
     textButton.addEventListener('click', () => openEditor(selected));
@@ -445,7 +519,7 @@ function start(core) {
     addButton.addEventListener('click', addShape);
     selectButton.addEventListener('click', () => setMode('select'));
     arrowButton.addEventListener('click', () => setMode('arrow'));
-    for (const button of [addButton, selectButton, arrowButton, zoomInButton, zoomOutButton, fitButton]) {
+    for (const button of [addButton, selectButton, arrowButton, zoomInButton, zoomOutButton, fitButton, openButton, saveButton]) {
         button.disabled = false;
     }
     applyView();
