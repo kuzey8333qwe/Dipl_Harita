@@ -50,6 +50,12 @@ Bilinçli bozma denemeleri üç korumanın kaldırılınca hiçbir testi düşü
 - **Test, hata sonrası çökmemeli.** `ptr->alan` yazan test, `find()` boş dönünce programı çökertip diğer testleri gizliyordu. Editor testlerinde `at(ed, id)` yardımcısı var: şekil yoksa eşleşmeyen bir "boş" şekil döner, kontroller düşer, mesaj görünür.
 - **Gerçek bir test açığı bulundu:** yineleme sonrası tekrar geri alma hiçbir testte yoktu (`redo` geri al noktasını geri kurmuyordu ve test düşmüyordu). Test eklendi, rastgele teste "yinele, sonra yine hepsini geri al" adımı eklendi.
 
+## 15. Sınır düz C işlevleri, durum JSON
+Embind yerine `extern "C"` (PLAN §3). Komutlar sayı ve metin alır; harita `hr_state_json` ile bütün olarak okunur. Metin JSON için çekirdekte kaçışlanır. Sürüklemede her harekette tüm durum yeniden okunup çizilir: basit, ama binlerce şekilde yavaşlayabilir.
+
+## 16. Tıklanan şekli tarayıcı değil çekirdek bulur
+SVG olayının hedefine bakmak yerine `hr_shape_at` sorulur: kural tek yerde (ve test edilmiş) kalır, içi boş şeklin ortası da tutulur.
+
 ## Bilinen eksikler ve sınırlar
 - Metnin geçerli UTF-8 olup olmadığı henüz denetlenmiyor; dosyadan yükleme (adım 5) bunu reddetmeli.
 - Üst üste binen şekillerde ok çok kısa ya da ters çıkabilir; çekirdek bunu çizilebilir bırakır. Faz 2 öneri motoru "aralarını aç" diyecek.

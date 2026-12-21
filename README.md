@@ -2,7 +2,7 @@
 
 Özgür bir zihin haritası uygulaması: şekil koy, içine yazı yaz, şekilleri okla bağla. Web, PC ve telefonda aynı kodla çalışır.
 
-**Durum:** adım 2/6 tamam (oklar, geometri, isabet testi, geri al/yinele). Sırada: WebAssembly ve ilk arayüz. Plan: [PLAN.md](PLAN.md), kararlar: [DECISIONS.md](DECISIONS.md).
+**Durum:** adım 3/6 tamam: tarayıcıda şekil eklenip sürüklenebiliyor. Sırada: ok aracı, kaydırma/yakınlaştırma, metin düzenleme. Plan: [PLAN.md](PLAN.md), kararlar: [DECISIONS.md](DECISIONS.md).
 
 ## Nasıl yapılıyor
 - **Çekirdek (C++17):** şekiller, oklar, geri al/yinele, dosya biçimi, ileride öneri motoru.
@@ -29,6 +29,17 @@ ed.undo();
 
 Geçersiz değer (NaN, sınır dışı, çok uzun metin) reddedilir ve belge olduğu gibi kalır. Şekil silinince ona bağlı oklar da silinir.
 
+## Tarayıcıda çalıştırma
+
+[emsdk](https://emscripten.org) gerekir (betik `C:\Projeler\emsdk` ya da `$env:EMSDK` yolunu kullanır).
+
+```
+powershell -ExecutionPolicy Bypass -File build_wasm.ps1
+python -m http.server 8000 --bind 127.0.0.1 --directory web
+```
+
+Sonra `http://127.0.0.1:8000`. Sayfa dosyadan (`file://`) açılınca çalışmaz. WASM testi: `node tests/wasm_test.js`.
+
 ## Derleme ve test (Windows, Visual Studio 2026)
 
 ```
@@ -37,4 +48,4 @@ cmake --build build --config Debug
 ctest --test-dir build -C Debug --output-on-failure
 ```
 
-105 test; rastgele işlem dizileri, bilerek bozulmuş kodu yakalama denemeleri ve her kararın gerekçesi [DECISIONS.md](DECISIONS.md)'de.
+111 test; rastgele işlem dizileri, bilerek bozulmuş kodu yakalama denemeleri ve her kararın gerekçesi [DECISIONS.md](DECISIONS.md)'de.
