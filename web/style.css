@@ -54,6 +54,12 @@ button[aria-pressed="true"] {
     color: #666;
 }
 
+#zoom-label {
+    min-width: 3.2em;
+    text-align: center;
+    color: #444;
+}
+
 #stage {
     position: relative;
     flex: 1;

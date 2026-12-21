@@ -22,8 +22,16 @@ const strokeButtons = [...document.querySelectorAll('[data-stroke]')];
 const fillCustom = document.getElementById('fill-custom');
 const editor = document.getElementById('editor');
 
+const zoomInButton = document.getElementById('zoom-in');
+const zoomOutButton = document.getElementById('zoom-out');
+const fitButton = document.getElementById('fit');
+const zoomLabel = document.getElementById('zoom-label');
+
 const DOUBLE_TAP_MS = 400;
 const DOUBLE_TAP_DISTANCE = 24;
+const MIN_SCALE = 0.2;
+const MAX_SCALE = 4;
+const ZOOM_STEP = 1.25;
 
 // "#rrggbb" -> 0xRRGGBB; "-1" (içi boş) olduğu gibi kalır.
 const rgb = (value) => (value.startsWith('#') ? parseInt(value.slice(1), 16) : Number(value));
@@ -114,8 +122,10 @@ function start(core) {
         const corner = toScreen({ x: shape.x, y: shape.y });
         editor.style.left = `${corner.x}px`;
         editor.style.top = `${corner.y}px`;
-        editor.style.width = `${Math.max(160, shape.w)}px`;
-        editor.style.height = `${Math.max(80, shape.h)}px`;
+        editor.style.width = `${Math.max(160, shape.w * view.scale)}px`;
+        editor.style.height = `${Math.max(80, shape.h * view.scale)}px`;
+        editor.style.fontSize = `${16 * view.scale}px`;
+        editor.style.lineHeight = `${LINE_HEIGHT * view.scale}px`;
         editor.value = shape.text;
         editor.hidden = false;
         editor.focus();
@@ -145,8 +155,55 @@ function start(core) {
         const box = canvas.getBoundingClientRect();
         return { x: event.clientX - box.left, y: event.clientY - box.top };
     }
-    const toWorld = (p) => p; // kaydırma/yakınlaştırma gelince ekran ile harita ayrışacak
-    const toScreen = (p) => p;
+
+    // --- Görünüm: harita koordinatı = (ekran - kaydırma) / yakınlaştırma ---
+    // Çekirdek yalnız harita koordinatını bilir; görünüm arayüzün işidir ve kaydedilmez.
+    const view = { x: 0, y: 0, scale: 1 };
+    const clampScale = (s) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, s));
+    const toWorld = (p) => ({ x: (p.x - view.x) / view.scale, y: (p.y - view.y) / view.scale });
+    const toScreen = (p) => ({ x: p.x * view.scale + view.x, y: p.y * view.scale + view.y });
+
+    function applyView() {
+        world.setAttribute('transform', `translate(${view.x} ${view.y}) scale(${view.scale})`);
+        zoomLabel.textContent = `%${Math.round(view.scale * 100)}`;
+    }
+
+    // `at` noktası (ekran) yerinde kalacak şekilde yakınlaştırır: imlecin altındaki yer kaymaz.
+    function zoomAt(at, factor) {
+        if (!Number.isFinite(factor)) return;
+        closeEditor(true); // metin kutusu eski konumda kalmasın
+        const scale = clampScale(view.scale * factor);
+        const k = scale / view.scale;
+        view.x = at.x - (at.x - view.x) * k;
+        view.y = at.y - (at.y - view.y) * k;
+        view.scale = scale;
+        applyView();
+    }
+
+    function zoomCenter(factor) {
+        const box = canvas.getBoundingClientRect();
+        zoomAt({ x: box.width / 2, y: box.height / 2 }, factor);
+    }
+
+    // Bütün şekilleri görünür yapar (boş haritada başlangıç görünümüne döner).
+    function fitView() {
+        closeEditor(true);
+        const box = canvas.getBoundingClientRect();
+        if (state.shapes.length === 0) {
+            Object.assign(view, { x: 0, y: 0, scale: 1 });
+            return applyView();
+        }
+        const xs = state.shapes.flatMap((s) => [s.x, s.x + s.w]);
+        const ys = state.shapes.flatMap((s) => [s.y, s.y + s.h]);
+        const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+        const margin = 40;
+        view.scale = clampScale(
+            Math.min((box.width - 2 * margin) / (x1 - x0), (box.height - 2 * margin) / (y1 - y0), 1.5),
+        );
+        view.x = box.width / 2 - ((x0 + x1) / 2) * view.scale;
+        view.y = box.height / 2 - ((y0 + y1) / 2) * view.scale;
+        applyView();
+    }
 
     // Yeni şekiller üst üste tam binmesin diye basamak basamak, görünen alanın ortasına yerleşir.
     function addShape() {
@@ -172,25 +229,62 @@ function start(core) {
         render(id === 0 ? 'Bu yönde ok zaten var.' : undefined);
     }
 
+    // İki parmakla kıstırma: parmakların ortası ve aralarındaki uzaklık görünümü sürer.
+    const pointers = new Map(); // pointerId -> son ekran konumu (tuvalde basılı olanlar)
+    let pinch = null;
+
+    function pinchMetrics() {
+        const [a, b] = [...pointers.values()];
+        return { center: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, distance: Math.hypot(a.x - b.x, a.y - b.y) };
+    }
+
+    function startPinch() {
+        if (action) finish(false); // yarım kalan sürükleme geri alınır: ikinci parmak "kaydırıyorum" demek
+        const { center, distance } = pinchMetrics();
+        pinch = { center, distance: Math.max(distance, 1) };
+        source = 0;
+        render();
+    }
+
+    function movePinch() {
+        const { center, distance } = pinchMetrics();
+        zoomAt(center, distance / pinch.distance);
+        view.x += center.x - pinch.center.x; // aynı anda kaydır
+        view.y += center.y - pinch.center.y;
+        applyView();
+        pinch = { center, distance: Math.max(distance, 1) };
+    }
+
     function onPointerDown(event) {
-        if (action || event.button !== 0) return; // ikinci parmak ve sağ tık yok sayılır
+        if (event.button !== 0) return; // sağ tık yok sayılır
         // preventDefault odağı yerinde bırakır: açık kutuyu ve son basılan denetimi kendimiz bırakırız.
         event.preventDefault();
         closeEditor(true);
         document.activeElement?.blur();
         const screen = screenPoint(event);
-        const p = toWorld(screen);
         canvas.setPointerCapture(event.pointerId); // imleç tuvalden çıksa da olaylar gelsin
+        pointers.set(event.pointerId, screen);
+        if (pointers.size === 2) return startPinch();
+        if (pointers.size > 2 || action) return;
+
+        const p = toWorld(screen);
+        const pan = () => ({ type: 'pan', pointerId: event.pointerId, start: screen, view: { ...view } });
 
         if (mode === 'arrow') {
             const id = call('hr_shape_at', p.x, p.y);
-            if (id === 0) source = 0;
-            else if (source && source !== id) return connect(source, id);
-            else action = { type: 'connect', pointerId: event.pointerId, from: id, start: screen, to: p };
+            if (id === 0) {
+                source = 0;
+                action = pan();
+            } else if (source && source !== id) {
+                return connect(source, id);
+            } else {
+                action = { type: 'connect', pointerId: event.pointerId, from: id, start: screen, to: p };
+            }
             return render();
         }
 
-        const tolerance = event.pointerType === 'touch' ? 16 : 8; // ok ince: yakınına basmak yeter
+        // Ok ince: yakınına basmak yeter. Tolerans ekran pikseli, çekirdek harita birimi ister.
+        const tolerance = (event.pointerType === 'touch' ? 16 : 8) / view.scale;
         selected = call('hr_hit', p.x, p.y, tolerance);
         const shape = readState().shapes.find((s) => s.id === selected);
         if (shape) {
@@ -202,11 +296,15 @@ function start(core) {
                 dx: p.x - shape.x, // tutulan nokta ile şeklin sol üst köşesi arası
                 dy: p.y - shape.y,
             };
+        } else if (!selected) {
+            action = pan(); // boşluğu sürüklemek tuvali kaydırır
         }
         render();
     }
 
     function onPointerMove(event) {
+        if (pointers.has(event.pointerId)) pointers.set(event.pointerId, screenPoint(event));
+        if (pinch) return movePinch();
         if (!action || event.pointerId !== action.pointerId) return;
         const screen = screenPoint(event);
         const p = toWorld(screen);
@@ -215,9 +313,22 @@ function start(core) {
             action.moved = true;
             if (action.type === 'move') call('hr_begin_gesture'); // sürükleme tek geri al adımı
         }
-        if (action.type === 'move') call('hr_move_to', action.id, p.x - action.dx, p.y - action.dy);
-        else action.to = p;
+        if (action.type === 'move') {
+            call('hr_move_to', action.id, p.x - action.dx, p.y - action.dy);
+        } else if (action.type === 'pan') {
+            view.x = action.view.x + screen.x - action.start.x;
+            view.y = action.view.y + screen.y - action.start.y;
+            applyView();
+        } else {
+            action.to = p;
+        }
         render();
+    }
+
+    function onPointerEnd(event, commit) {
+        pointers.delete(event.pointerId);
+        if (pointers.size < 2) pinch = null;
+        if (event.pointerId === action?.pointerId) finish(commit);
     }
 
     // commit false ise (Esc, iptal) yapılan sürükleme geri alınır.
@@ -249,16 +360,20 @@ function start(core) {
 
     canvas.addEventListener('pointerdown', onPointerDown);
     canvas.addEventListener('pointermove', onPointerMove);
-    canvas.addEventListener('pointerup', (event) => {
-        if (event.pointerId === action?.pointerId) finish(true);
-    });
-    canvas.addEventListener('pointercancel', (event) => {
-        if (event.pointerId === action?.pointerId) finish(false);
-    });
+    canvas.addEventListener('pointerup', (event) => onPointerEnd(event, true));
+    canvas.addEventListener('pointercancel', (event) => onPointerEnd(event, false));
     // Bırakma olayı hiç gelmeden yakalama kaybolursa iş açık kalmasın.
-    canvas.addEventListener('lostpointercapture', (event) => {
-        if (event.pointerId === action?.pointerId) finish(true);
-    });
+    canvas.addEventListener('lostpointercapture', (event) => onPointerEnd(event, true));
+    // Fare tekeri imlecin altındaki noktaya yakınlaştırır. passive:false, sayfanın kaymasını engellemek için.
+    canvas.addEventListener(
+        'wheel',
+        (event) => {
+            event.preventDefault();
+            const rate = event.ctrlKey ? 0.01 : 0.0015; // dokunmatik yüzeyde kıstırma ctrl+teker gelir
+            zoomAt(screenPoint(event), Math.exp(-event.deltaY * rate));
+        },
+        { passive: false },
+    );
     function onKeyDown(event) {
         if (['INPUT', 'SELECT', 'TEXTAREA'].includes(event.target.tagName)) return; // yazarken kısayol yok
         const key = event.key.toLowerCase();
@@ -277,6 +392,12 @@ function start(core) {
             setMode('select');
         } else if (key === 'o') {
             setMode('arrow');
+        } else if (key === 'f') {
+            fitView();
+        } else if (key === '+' || key === '=') {
+            zoomCenter(ZOOM_STEP);
+        } else if (key === '-') {
+            zoomCenter(1 / ZOOM_STEP);
         } else if ((key === 'enter' || key === 'f2') && event.target.tagName !== 'BUTTON') {
             openEditor(selected);
         } else {
@@ -305,6 +426,9 @@ function start(core) {
     deleteButton.addEventListener('click', removeSelected);
     undoButton.addEventListener('click', () => history('hr_undo'));
     redoButton.addEventListener('click', () => history('hr_redo'));
+    zoomInButton.addEventListener('click', () => zoomCenter(ZOOM_STEP));
+    zoomOutButton.addEventListener('click', () => zoomCenter(1 / ZOOM_STEP));
+    fitButton.addEventListener('click', fitView);
     for (const button of fillButtons) {
         button.addEventListener('click', () => paint('hr_set_fill', button.dataset.fill));
     }
@@ -321,7 +445,10 @@ function start(core) {
     addButton.addEventListener('click', addShape);
     selectButton.addEventListener('click', () => setMode('select'));
     arrowButton.addEventListener('click', () => setMode('arrow'));
-    for (const button of [addButton, selectButton, arrowButton]) button.disabled = false;
+    for (const button of [addButton, selectButton, arrowButton, zoomInButton, zoomOutButton, fitButton]) {
+        button.disabled = false;
+    }
+    applyView();
     setMode('select');
 }
 
