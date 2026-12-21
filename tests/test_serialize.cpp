@@ -289,6 +289,27 @@ TEST(from_json_rejects_broken_strings) {
     CHECK(!loads(variant("\"text\":\"Ana\"", "\"text\":\"kapanmayan")));
 }
 
+// Bilinmeyen alanlar yok sayılır ama okuyucu onları da sıkı okur: bozuk bayt, NUL ya da taşan sayı
+// her yerde reddedilir. (Şekil metninde aynı hatayı belge denetimi de yakalar; burada okuyucunun kendi
+// korumaları ayrı ayrı sınanır.) Böylece bir koruma kalkarsa test düşer.
+TEST(from_json_is_strict_even_in_ignored_fields) {
+    const auto extra = [](const std::string& value) {
+        return variant("\"version\":1,", "\"version\":1,\"extra\":" + value + ",");
+    };
+    CHECK(loads(extra("\"düzgün ş 😀\"")));
+    CHECK(!loads(extra("\"\xFF\"")));              // ham geçersiz UTF-8
+    CHECK(!loads(extra("\"\xC3\"")));
+    CHECK(!loads(extra("\"\\u0000\"")));           // NUL kaçışı
+    CHECK(!loads(extra("\"\\udc00\"")));           // yalnız alt vekil
+    CHECK(!loads(extra("1e999")));                 // sonsuza taşan sayı
+
+    // Hata nedeni de doğru söylenir (koruma başka bir katmana düşmüş olmasın)
+    CHECK(contains(error_of(extra("\"\\udc00\"")), "vekil"));
+    CHECK(contains(error_of(extra("\"\\u0000\"")), "NUL"));
+    CHECK(contains(error_of(extra("1e999")), "büyük"));
+    CHECK(contains(error_of(extra("\"\xFF\"")), "UTF-8"));
+}
+
 TEST(from_json_rejects_duplicate_keys_and_floods_of_keys) {
     CHECK(!loads(variant("\"version\":1,", "\"version\":1,\"version\":1,")));
     CHECK(!loads(variant("\"id\":1,\"kind\":1", "\"id\":1,\"id\":1,\"kind\":1")));
