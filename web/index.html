@@ -21,6 +21,30 @@
             <button id="mode-select" type="button" title="Seç ve taşı (V)" disabled>Seç</button>
             <button id="mode-arrow" type="button" title="Ok çiz (O)" disabled>Ok</button>
         </div>
+        <div class="group" role="group" aria-label="Düzen">
+            <button id="text" type="button" title="Yazı (Enter ya da çift tıkla)" disabled>Yazı</button>
+            <button id="delete" type="button" title="Sil (Delete)" disabled>Sil</button>
+            <button id="undo" type="button" title="Geri al (Ctrl+Z)" disabled>Geri al</button>
+            <button id="redo" type="button" title="Yinele (Ctrl+Y)" disabled>Yinele</button>
+        </div>
+        <div class="group" role="group" aria-label="Dolgu rengi">
+            <span>Dolgu</span>
+            <button class="swatch none" type="button" data-fill="-1" title="İçi boş" aria-label="İçi boş" disabled></button>
+            <button class="swatch" type="button" data-fill="#fde68a" title="Sarı" aria-label="Sarı dolgu" disabled></button>
+            <button class="swatch" type="button" data-fill="#bbf7d0" title="Yeşil" aria-label="Yeşil dolgu" disabled></button>
+            <button class="swatch" type="button" data-fill="#bfdbfe" title="Mavi" aria-label="Mavi dolgu" disabled></button>
+            <button class="swatch" type="button" data-fill="#fbcfe8" title="Pembe" aria-label="Pembe dolgu" disabled></button>
+            <button class="swatch" type="button" data-fill="#ddd6fe" title="Mor" aria-label="Mor dolgu" disabled></button>
+            <input id="fill-custom" type="color" value="#fed7aa" title="Başka dolgu rengi" aria-label="Başka dolgu rengi" disabled>
+        </div>
+        <div class="group" role="group" aria-label="Çizgi rengi">
+            <span>Çizgi</span>
+            <button class="swatch" type="button" data-stroke="#333333" title="Koyu gri" aria-label="Koyu gri çizgi" disabled></button>
+            <button class="swatch" type="button" data-stroke="#dc2626" title="Kırmızı" aria-label="Kırmızı çizgi" disabled></button>
+            <button class="swatch" type="button" data-stroke="#16a34a" title="Yeşil" aria-label="Yeşil çizgi" disabled></button>
+            <button class="swatch" type="button" data-stroke="#2563eb" title="Mavi" aria-label="Mavi çizgi" disabled></button>
+            <button class="swatch" type="button" data-stroke="#9333ea" title="Mor" aria-label="Mor çizgi" disabled></button>
+        </div>
         <p id="status" role="status">Yükleniyor…</p>
     </header>
     <main id="stage">
@@ -38,6 +62,7 @@
             </defs>
             <g id="world"></g>
         </svg>
+        <textarea id="editor" maxlength="2000" aria-label="Şekil yazısı" spellcheck="false" hidden></textarea>
     </main>
     <script src="wasm/harita_core.js"></script>
     <script src="render.js"></script>

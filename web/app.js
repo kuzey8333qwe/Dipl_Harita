@@ -13,6 +13,23 @@ const kindSelect = document.getElementById('kind');
 const selectButton = document.getElementById('mode-select');
 const arrowButton = document.getElementById('mode-arrow');
 const statusLine = document.getElementById('status');
+const textButton = document.getElementById('text');
+const deleteButton = document.getElementById('delete');
+const undoButton = document.getElementById('undo');
+const redoButton = document.getElementById('redo');
+const fillButtons = [...document.querySelectorAll('[data-fill]')];
+const strokeButtons = [...document.querySelectorAll('[data-stroke]')];
+const fillCustom = document.getElementById('fill-custom');
+const editor = document.getElementById('editor');
+
+const DOUBLE_TAP_MS = 400;
+const DOUBLE_TAP_DISTANCE = 24;
+
+// "#rrggbb" -> 0xRRGGBB; "-1" (içi boş) olduğu gibi kalır.
+const rgb = (value) => (value.startsWith('#') ? parseInt(value.slice(1), 16) : Number(value));
+
+for (const button of fillButtons) if (button.dataset.fill !== '-1') button.style.background = button.dataset.fill;
+for (const button of strokeButtons) button.style.background = button.dataset.stroke;
 
 function start(core) {
     const call = (name, ...args) =>
@@ -24,6 +41,9 @@ function start(core) {
     let selected = 0; // şekil ya da ok kimliği; 0 = yok
     let source = 0; // ok modunda tıklanmış, hedef bekleyen şekil
     let action = null; // parmağın/farenin süren işi
+    let editing = 0; // yazısı düzenlenen şeklin kimliği
+    let lastTap = null; // çift tıklama/dokunma için önceki tıklama
+    let shownSelection = 0; // tür kutusu en son hangi seçime göre ayarlandı
 
     const findShape = (id) => state.shapes.find((s) => s.id === id);
     const findArrow = (id) => state.arrows.find((a) => a.id === id);
@@ -39,10 +59,76 @@ function start(core) {
             preview = [from.x + from.w / 2, from.y + from.h / 2, action.to.x, action.to.y];
         }
         drawScene(world, state, { selected, source, preview });
+        updateButtons();
 
         const hint = mode === 'arrow' ? 'Ok: bir şekilden diğerine sürükle (ya da ikisine sırayla tıkla)' : '';
         statusLine.textContent =
             message ?? [`${state.shapes.length} şekil, ${state.arrows.length} ok`, hint].filter(Boolean).join(' · ');
+    }
+
+    function updateButtons() {
+        const shape = findShape(selected);
+        for (const control of [...fillButtons, ...strokeButtons, fillCustom, textButton]) control.disabled = !shape;
+        deleteButton.disabled = !selected;
+        undoButton.disabled = !state.canUndo;
+        redoButton.disabled = !state.canRedo;
+        // Seçim değişince tür kutusu seçili şeklin türünü gösterir.
+        if (shape && shownSelection !== selected) kindSelect.value = String(shape.kind);
+        shownSelection = selected;
+    }
+
+    // --- Seçili nesne üzerindeki komutlar ---
+
+    function removeSelected() {
+        if (selected) call('hr_remove', selected);
+        render();
+    }
+
+    function history(command) {
+        call(command);
+        render();
+    }
+
+    function paint(command, value) {
+        if (findShape(selected)) call(command, selected, rgb(value));
+        render();
+    }
+
+    // Tür ya da yazı değişince şekil yazıya göre boyutlanır; ikisi tek geri al adımı olur.
+    function changeShape(shape, kind, text) {
+        const size = sizeForText(world, kind, text, { w: WIDTH, h: HEIGHT });
+        call('hr_begin_gesture');
+        const accepted = text === shape.text || call('hr_set_text', shape.id, text) === 1;
+        call('hr_set_kind', shape.id, kind);
+        if (accepted) call('hr_resize', shape.id, size.w, size.h);
+        call('hr_end_gesture');
+        render(accepted ? undefined : 'Yazı çok uzun, kaydedilmedi.');
+    }
+
+    // --- Yazı düzenleme: şeklin üstüne bir metin kutusu açılır ---
+
+    function openEditor(id) {
+        const shape = findShape(id);
+        if (!shape) return;
+        editing = id;
+        const corner = toScreen({ x: shape.x, y: shape.y });
+        editor.style.left = `${corner.x}px`;
+        editor.style.top = `${corner.y}px`;
+        editor.style.width = `${Math.max(160, shape.w)}px`;
+        editor.style.height = `${Math.max(80, shape.h)}px`;
+        editor.value = shape.text;
+        editor.hidden = false;
+        editor.focus();
+        editor.select();
+    }
+
+    function closeEditor(save) {
+        if (!editing) return;
+        const shape = findShape(editing);
+        const text = editor.value;
+        editing = 0; // önce: kutu gizlenince gelen "blur" ikinci kez kaydetmesin
+        editor.hidden = true;
+        if (save && shape && text !== shape.text) changeShape(shape, shape.kind, text);
     }
 
     function setMode(next) {
@@ -60,6 +146,7 @@ function start(core) {
         return { x: event.clientX - box.left, y: event.clientY - box.top };
     }
     const toWorld = (p) => p; // kaydırma/yakınlaştırma gelince ekran ile harita ayrışacak
+    const toScreen = (p) => p;
 
     // Yeni şekiller üst üste tam binmesin diye basamak basamak, görünen alanın ortasına yerleşir.
     function addShape() {
@@ -87,7 +174,10 @@ function start(core) {
 
     function onPointerDown(event) {
         if (action || event.button !== 0) return; // ikinci parmak ve sağ tık yok sayılır
+        // preventDefault odağı yerinde bırakır: açık kutuyu ve son basılan denetimi kendimiz bırakırız.
         event.preventDefault();
+        closeEditor(true);
+        document.activeElement?.blur();
         const screen = screenPoint(event);
         const p = toWorld(screen);
         canvas.setPointerCapture(event.pointerId); // imleç tuvalden çıksa da olaylar gelsin
@@ -136,6 +226,19 @@ function start(core) {
         const done = action;
         action = null;
         if (done.type === 'move' && done.moved) call(commit ? 'hr_end_gesture' : 'hr_cancel_gesture');
+        if (done.type === 'move' && !done.moved && commit) {
+            // Aynı şekle kısa arayla ikinci dokunuş yazıyı açar (dblclick telefonda güvenilir değil).
+            const now = performance.now();
+            const again =
+                lastTap?.id === done.id &&
+                now - lastTap.time < DOUBLE_TAP_MS &&
+                Math.hypot(done.start.x - lastTap.x, done.start.y - lastTap.y) < DOUBLE_TAP_DISTANCE;
+            lastTap = again ? null : { id: done.id, time: now, ...done.start };
+            if (again) {
+                render();
+                return openEditor(done.id);
+            }
+        }
         if (done.type === 'connect' && commit) {
             const target = call('hr_shape_at', done.to.x, done.to.y);
             if (done.moved && target && target !== done.from) return connect(done.from, target);
@@ -156,11 +259,63 @@ function start(core) {
     canvas.addEventListener('lostpointercapture', (event) => {
         if (event.pointerId === action?.pointerId) finish(true);
     });
-    window.addEventListener('keydown', (event) => {
-        if (event.key !== 'Escape') return;
-        source = 0;
-        if (action) finish(false);
-        else setMode('select');
+    function onKeyDown(event) {
+        if (['INPUT', 'SELECT', 'TEXTAREA'].includes(event.target.tagName)) return; // yazarken kısayol yok
+        const key = event.key.toLowerCase();
+        if (key === 'escape') {
+            source = 0;
+            return action ? finish(false) : setMode('select');
+        }
+        if (action) return; // sürükleme sürerken başka komut yok
+        if (event.ctrlKey || event.metaKey) {
+            if (key === 'z') history(event.shiftKey ? 'hr_redo' : 'hr_undo');
+            else if (key === 'y') history('hr_redo');
+            else return; // tarayıcının öteki kısayollarına dokunma
+        } else if (key === 'delete' || key === 'backspace') {
+            removeSelected();
+        } else if (key === 'v') {
+            setMode('select');
+        } else if (key === 'o') {
+            setMode('arrow');
+        } else if ((key === 'enter' || key === 'f2') && event.target.tagName !== 'BUTTON') {
+            openEditor(selected);
+        } else {
+            return;
+        }
+        event.preventDefault();
+    }
+
+    window.addEventListener('keydown', onKeyDown);
+    editor.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') closeEditor(false);
+        else if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) closeEditor(true);
+        else return;
+        event.preventDefault();
+        event.stopPropagation();
+    });
+    editor.addEventListener('blur', () => closeEditor(true));
+    // Kaydetme henüz yok (adım 5): sayfa yanlışlıkla kapanırsa harita gitmesin.
+    window.addEventListener('beforeunload', (event) => {
+        if (state.shapes.length === 0) return;
+        event.preventDefault();
+        event.returnValue = '';
+    });
+
+    textButton.addEventListener('click', () => openEditor(selected));
+    deleteButton.addEventListener('click', removeSelected);
+    undoButton.addEventListener('click', () => history('hr_undo'));
+    redoButton.addEventListener('click', () => history('hr_redo'));
+    for (const button of fillButtons) {
+        button.addEventListener('click', () => paint('hr_set_fill', button.dataset.fill));
+    }
+    for (const button of strokeButtons) {
+        button.addEventListener('click', () => paint('hr_set_stroke', button.dataset.stroke));
+    }
+    // "input" değil "change": renk seçicide gezinirken her ara renk ayrı geri al adımı olmasın.
+    fillCustom.addEventListener('change', () => paint('hr_set_fill', fillCustom.value));
+    kindSelect.addEventListener('change', () => {
+        const shape = findShape(selected);
+        if (shape) changeShape(shape, Number(kindSelect.value), shape.text);
     });
 
     addButton.addEventListener('click', addShape);

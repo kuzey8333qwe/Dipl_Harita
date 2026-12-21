@@ -126,3 +126,39 @@ button[aria-pressed="true"] {
     stroke: #ea580c;
     stroke-width: 2.5;
 }
+
+.swatch {
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 1px solid #999;
+    border-radius: 50%;
+    cursor: pointer;
+}
+
+.swatch.none {
+    background: linear-gradient(135deg, #fff 45%, #dc2626 45% 55%, #fff 55%);
+}
+
+.swatch:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+#fill-custom {
+    width: 34px;
+    height: 28px;
+    padding: 0;
+}
+
+/* Yazı düzenleme kutusu şeklin üstüne bindirilir */
+#editor {
+    position: absolute;
+    margin: 0;
+    padding: 8px;
+    border: 2px solid #1d4ed8;
+    border-radius: 8px;
+    font: 16px/20px system-ui, sans-serif;
+    text-align: center;
+    resize: none;
+}

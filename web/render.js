@@ -56,6 +56,21 @@ function labelElement(shape) {
     return label;
 }
 
+// Yazının sığacağı boyut: geçici bir <text> çizilip kutusu ölçülür. Çekirdek yazı tipini bilmez,
+// ölçmek arayüzün işi; sonucu yine çekirdeğe (hr_resize) yazarız.
+function sizeForText(layer, kind, text, base) {
+    if (!text) return base;
+    const probe = labelElement({ x: 0, y: 0, w: 0, h: 0, fill: null, text });
+    layer.append(probe);
+    const box = probe.getBBox();
+    probe.remove();
+    const room = kind === 2 ? Math.SQRT2 : 1; // elipste köşeler kırpılır, daha çok yer gerekir
+    return {
+        w: Math.max(base.w, Math.ceil(box.width * room) + 24),
+        h: Math.max(base.h, Math.ceil(box.height * room) + 24),
+    };
+}
+
 function lineElement(x1, y1, x2, y2, className, head) {
     const line = svgElement('line', { x1, y1, x2, y2, class: className });
     line.setAttribute('marker-end', `url(#${head})`);
