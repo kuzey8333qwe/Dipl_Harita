@@ -9,16 +9,38 @@
 <body>
     <header>
         <h1>Dipl_Harita</h1>
-        <button id="add" type="button" disabled>Şekil ekle</button>
-        <select id="kind" aria-label="Şekil türü">
-            <option value="1">Yuvarlak köşeli</option>
-            <option value="0">Dikdörtgen</option>
-            <option value="2">Elips</option>
-        </select>
+        <div class="group">
+            <button id="add" type="button" disabled>Şekil ekle</button>
+            <select id="kind" aria-label="Şekil türü">
+                <option value="1">Yuvarlak köşeli</option>
+                <option value="0">Dikdörtgen</option>
+                <option value="2">Elips</option>
+            </select>
+        </div>
+        <div class="group" role="group" aria-label="Araç">
+            <button id="mode-select" type="button" title="Seç ve taşı (V)" disabled>Seç</button>
+            <button id="mode-arrow" type="button" title="Ok çiz (O)" disabled>Ok</button>
+        </div>
         <p id="status" role="status">Yükleniyor…</p>
     </header>
-    <svg id="canvas" aria-label="Harita tuvali"></svg>
+    <main id="stage">
+        <svg id="canvas" aria-label="Harita tuvali">
+            <defs>
+                <!-- userSpaceOnUse: ok ucu yakınlaştırmayla birlikte büyür -->
+                <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="12" markerHeight="12"
+                        markerUnits="userSpaceOnUse" orient="auto">
+                    <path d="M0 0L10 5L0 10z"/>
+                </marker>
+                <marker id="head-selected" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="14" markerHeight="14"
+                        markerUnits="userSpaceOnUse" orient="auto">
+                    <path d="M0 0L10 5L0 10z"/>
+                </marker>
+            </defs>
+            <g id="world"></g>
+        </svg>
+    </main>
     <script src="wasm/harita_core.js"></script>
+    <script src="render.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

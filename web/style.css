@@ -20,7 +20,7 @@ header {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
+    gap: 8px 16px;
     padding: 8px 12px;
     border-bottom: 1px solid #ddd;
 }
@@ -30,10 +30,23 @@ h1 {
     font-size: 1.1rem;
 }
 
+.group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
 button,
 select {
     font: inherit;
     padding: 6px 12px;
+}
+
+button[aria-pressed="true"] {
+    background: #1d4ed8;
+    border: 1px solid #1d4ed8;
+    border-radius: 3px;
+    color: #fff;
 }
 
 #status {
@@ -41,10 +54,17 @@ select {
     color: #666;
 }
 
-#canvas {
+#stage {
+    position: relative;
     flex: 1;
-    width: 100%;
     min-height: 0;
+    overflow: hidden;
+}
+
+#canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
     /* parmakla sürüklerken sayfa kaymasın */
     touch-action: none;
     user-select: none;
@@ -57,7 +77,52 @@ select {
     pointer-events: all;
 }
 
+#canvas.connecting .shape {
+    cursor: crosshair;
+}
+
 #canvas text {
     pointer-events: none;
     font-size: 16px;
+    white-space: pre;
+}
+
+#canvas text.light {
+    fill: #fff;
+}
+
+#canvas .arrow {
+    stroke: #555;
+    stroke-width: 2;
+}
+
+#canvas .arrow.selected {
+    stroke: #1d4ed8;
+    stroke-width: 3;
+}
+
+#canvas .arrow.preview {
+    stroke-dasharray: 6 4;
+    pointer-events: none;
+}
+
+#head path {
+    fill: #555;
+}
+
+#head-selected path {
+    fill: #1d4ed8;
+}
+
+#canvas .outline {
+    fill: none;
+    stroke: #1d4ed8;
+    stroke-width: 1.5;
+    stroke-dasharray: 5 4;
+    pointer-events: none;
+}
+
+#canvas .outline.source {
+    stroke: #ea580c;
+    stroke-width: 2.5;
 }
