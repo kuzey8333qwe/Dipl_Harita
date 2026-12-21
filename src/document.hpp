@@ -84,6 +84,14 @@ public:
     bool operator==(const Document& o) const { return shapes_ == o.shapes_ && arrows_ == o.arrows_; }
     bool operator!=(const Document& o) const { return !(*this == o); }
 
+    // Dosyadan okunan parçalardan belge kurar. Dosyaya GÜVENİLMEZ: Document'ın değişmezlerinin
+    // hepsi burada yeniden denetlenir; biri bozuksa std::nullopt döner (yarım belge olmaz):
+    // sınırlar, geometri, metin (UTF-8), tür aralığı, kimliklerin benzersizliği (şekil ve ok ortak
+    // sayaçta), kimliklerin `next_id`'den küçük olması, okların var olan iki farklı şekli bağlaması
+    // ve aynı yönde ikinci ok olmaması. Hata nedeni `error` doluysa oraya yazılır.
+    static std::optional<Document> from_parts(std::vector<Shape> shapes, std::vector<Arrow> arrows,
+                                              Id next_id, std::string* error = nullptr);
+
     // Kimlik sayacı: geri al/yinele, kimliklerin geri sarılmaması için kullanır.
     Id next_id() const { return next_id_; }
     void raise_next_id(Id id) {

@@ -50,7 +50,15 @@ struct Shape {
 // Konum ve boyut sonlu bir sayı mı ve sınırların içinde mi? (NaN ve sonsuz reddedilir.)
 bool is_valid_geometry(double x, double y, double w, double h);
 
-// Metin en fazla kMaxTextBytes bayt mı?
+// Kimlik üst sınırı: dosyadan gelen sayaç buna kadar kabul edilir (int taşmasın, sayaç sonsuza gitmesin).
+constexpr Id kMaxId = 1000000000;
+
+// Katı UTF-8: kısa yazılmış (overlong) diziler, vekil (surrogate) yarıları, U+10FFFF üstü ve
+// yarım diziler geçersizdir. Tarayıcı ve JSON'un beklediği tek geçerli biçim budur.
+bool is_valid_utf8(const std::string& text);
+
+// Metin en fazla kMaxTextBytes bayt, geçerli UTF-8 ve NUL (U+0000) içermiyor mu?
+// NUL yasak: C metni olarak kesilir ve JSON'a \u0000 yazılıp geri okunurken sorun çıkarır.
 bool is_valid_text(const std::string& text);
 
 }  // namespace harita

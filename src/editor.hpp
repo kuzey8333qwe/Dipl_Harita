@@ -18,6 +18,10 @@ class Editor {
 public:
     static constexpr int kMaxHistory = 100;
 
+    Editor() = default;
+    // Yüklenen bir belgeyle başlar; geçmiş boştur (yüklemeden önceki hâle geri dönülmez).
+    explicit Editor(Document doc) : doc_(std::move(doc)) {}
+
     const Document& doc() const { return doc_; }
 
     // --- Komutlar: Document ile aynı anlam ve dönüş değerleri ---

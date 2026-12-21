@@ -1,9 +1,58 @@
 #include "document.hpp"
 
+#include <cstdint>
 #include <limits>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace harita {
+
+std::optional<Document> Document::from_parts(std::vector<Shape> shapes, std::vector<Arrow> arrows,
+                                             Id next_id, std::string* error) {
+    const auto fail = [&](const char* reason) -> std::optional<Document> {
+        if (error != nullptr) *error = reason;
+        return std::nullopt;
+    };
+
+    if (next_id < 1 || next_id > kMaxId) return fail("Kimlik sayacı geçersiz.");
+    if (static_cast<int>(shapes.size()) > kMaxShapes) return fail("Çok fazla şekil var.");
+    if (static_cast<int>(arrows.size()) > kMaxArrows) return fail("Çok fazla ok var.");
+
+    // Şekiller ve oklar tek kimlik havuzunu paylaşır: aynı kimlik iki nesnede olamaz.
+    std::unordered_set<Id> used;
+    used.reserve(shapes.size() + arrows.size());
+    const auto take = [&](Id id) { return id >= 1 && id < next_id && used.insert(id).second; };
+
+    for (const Shape& s : shapes) {
+        if (!take(s.id)) return fail("Şekil kimliği geçersiz ya da tekrarlanıyor.");
+        const int kind = static_cast<int>(s.kind);
+        if (kind < 0 || kind > 2) return fail("Şekil türü geçersiz.");
+        if (!is_valid_geometry(s.x, s.y, s.w, s.h)) return fail("Şekil konumu ya da boyutu geçersiz.");
+        if (!is_valid_text(s.text)) return fail("Şekil yazısı geçersiz (çok uzun ya da bozuk metin).");
+    }
+
+    std::unordered_set<Id> shape_ids;
+    shape_ids.reserve(shapes.size());
+    for (const Shape& s : shapes) shape_ids.insert(s.id);
+
+    std::unordered_set<std::uint64_t> pairs;  // (from, to) çiftleri: aynı yönde ikinci ok olmasın
+    pairs.reserve(arrows.size());
+    for (const Arrow& a : arrows) {
+        if (!take(a.id)) return fail("Ok kimliği geçersiz ya da tekrarlanıyor.");
+        if (a.from == a.to) return fail("Bir ok kendine bağlanamaz.");
+        if (shape_ids.count(a.from) == 0 || shape_ids.count(a.to) == 0) {
+            return fail("Ok olmayan bir şekle bağlanıyor.");
+        }
+        const std::uint64_t key = (static_cast<std::uint64_t>(a.from) << 32) | static_cast<std::uint32_t>(a.to);
+        if (!pairs.insert(key).second) return fail("Aynı yönde iki ok var.");
+    }
+
+    Document doc;
+    doc.shapes_ = std::move(shapes);
+    doc.arrows_ = std::move(arrows);
+    doc.next_id_ = next_id;
+    return doc;
+}
 
 std::optional<Id> Document::add_shape(ShapeKind kind, double x, double y, double w, double h) {
     if (!is_valid_geometry(x, y, w, h)) return std::nullopt;
