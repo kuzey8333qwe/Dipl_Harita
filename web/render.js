@@ -128,8 +128,9 @@ function outlineElement(shape, className) {
 }
 
 // Sıra önemli: oklar altta, şekiller üstte (çekirdeğin isabet testi de şekle öncelik verir).
-// marks: { selected, source, preview, pictures, broken, onImageError }
-// (seçili kimlik, ok başlangıcı, çizilmekte olan ok, resim adresleri, açılamayan resimler, hata geri çağrısı)
+// marks: { selected, source, preview, pictures, broken, onImageError, hints }
+// (seçili kimlik, ok başlangıcı, çizilmekte olan ok, resim adresleri, açılamayan resimler, hata geri çağrısı,
+//  öneride anılan şekil kimlikleri: Set)
 function drawScene(layer, state, marks) {
     const elements = [];
     for (const arrow of state.arrows) {
@@ -147,6 +148,7 @@ function drawScene(layer, state, marks) {
         if (shape.text) elements.push(labelElement(shape));
         if (shape.id === marks.selected) elements.push(outlineElement(shape, 'outline'));
         if (shape.id === marks.source) elements.push(outlineElement(shape, 'outline source'));
+        if (marks.hints?.has(shape.id)) elements.push(outlineElement(shape, 'outline hint'));
     }
     if (marks.preview) elements.push(lineElement(...marks.preview, 'arrow preview', 'head'));
     layer.replaceChildren(...elements);

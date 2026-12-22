@@ -1,4 +1,4 @@
-* {
+﻿* {
     box-sizing: border-box;
 }
 
@@ -195,4 +195,76 @@ button[aria-pressed="true"] {
     font: 16px/20px system-ui, sans-serif;
     text-align: center;
     resize: none;
+}
+
+#canvas .outline.hint {
+    stroke: #d97706;
+    stroke-width: 3;
+    stroke-dasharray: 2 4;
+}
+
+#suggest-count {
+    display: inline-block;
+    min-width: 1.4em;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #e5e7eb;
+    color: #333;
+    font-size: 0.85em;
+    text-align: center;
+}
+
+#suggest-count.has-items {
+    background: #d97706;
+    color: #fff;
+}
+
+#suggestions {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: min(320px, calc(100% - 16px));
+    max-height: calc(100% - 16px);
+    overflow: auto;
+    padding: 10px 12px;
+    background: #fff;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+}
+
+#suggestions[hidden] {
+    display: none;
+}
+
+#suggestions h2 {
+    margin: 0 0 6px;
+    font-size: 1rem;
+}
+
+#suggestions p {
+    margin: 0;
+    color: #555;
+}
+
+#suggestions ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+#suggestions li + li {
+    margin-top: 6px;
+}
+
+#suggestions li button {
+    width: 100%;
+    text-align: left;
+    background: #fffbeb;
+    border: 1px solid #f59e0b;
+    border-radius: 6px;
+}
+
+#suggestions li button[aria-current="true"] {
+    background: #fde68a;
 }

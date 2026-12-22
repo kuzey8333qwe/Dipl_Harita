@@ -45,6 +45,7 @@
             <span id="zoom-label" aria-live="off">%100</span>
             <button id="zoom-in" type="button" title="Yakınlaştır (+)" aria-label="Yakınlaştır" disabled>+</button>
             <button id="fit" type="button" title="Hepsini göster (F)" disabled>Sığdır</button>
+            <button id="suggest" type="button" title="Düzen önerileri: üst üste binenler, çok dallı şekiller, uzun yazılar" aria-expanded="false" aria-controls="suggestions" disabled>Öneriler <span id="suggest-count" aria-label="öneri sayısı">0</span></button>
         </div>
         <div class="group" role="group" aria-label="Dolgu rengi">
             <span>Dolgu</span>
@@ -81,6 +82,11 @@
             </defs>
             <g id="world"></g>
         </svg>
+        <aside id="suggestions" aria-label="Düzen önerileri" hidden>
+            <h2>Öneriler</h2>
+            <p id="suggestions-empty">Şu an bir önerim yok. Harita düzenli görünüyor.</p>
+            <ul id="suggestions-list"></ul>
+        </aside>
         <textarea id="editor" maxlength="2000" aria-label="Şekil yazısı" spellcheck="false" hidden></textarea>
     </main>
     <script src="wasm/harita_core.js"></script>
