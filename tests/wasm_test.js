@@ -137,6 +137,20 @@ createHarita().then((core) => {
     assert.equal(state().shapes.length, 1); // hepsine rağmen harita ve resim sağlam
     assert.equal(state().images.length, 1);
 
+    // Öneriler: JSON olarak okunur, belgeyi değiştirmez
+    call('hr_reset', null);
+    const suggestions = () => JSON.parse(call('hr_suggestions_json', 'string')).suggestions;
+    assert.deepEqual(suggestions(), []);
+    const a = add(0, 0, 0);
+    const b = add(0, 20, 20); // 160x80 şekiller, üst üste
+    const stateBefore = JSON.stringify(state());
+    const list = suggestions();
+    assert.equal(list.length, 1);
+    assert.equal(list[0].kind, 'spread');
+    assert.deepEqual(list[0].shapes, [a, b]);
+    assert.match(list[0].text, /üst üste/);
+    assert.equal(JSON.stringify(state()), stateBefore);
+
     call('hr_reset', null);
     assert.deepEqual(state(), empty);
     console.log('wasm testi geçti');

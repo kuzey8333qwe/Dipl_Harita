@@ -513,3 +513,43 @@ TEST(bridge_failed_open_keeps_images_of_the_current_map) {
     CHECK(state() == before);
     CHECK(hr_image_size(image) > 0);
 }
+
+// --- Öneriler ---
+
+TEST(bridge_suggestions_empty_map_gives_empty_list) {
+    hr_reset();
+    CHECK(std::string(hr_suggestions_json()) == "{\"suggestions\":[]}");
+}
+
+TEST(bridge_suggestions_json_shape_and_does_not_touch_the_document) {
+    hr_reset();
+    hr_add_shape(0, 0, 0, 100, 100);
+    hr_add_shape(0, 20, 20, 100, 100);  // üst üste
+    const std::string before = state();
+    CHECK(std::string(hr_suggestions_json()) ==
+          "{\"suggestions\":[{\"kind\":\"spread\",\"shapes\":[1,2],"
+          "\"text\":\"İki şekil üst üste biniyor. Aralarını aç.\"}]}");
+    CHECK(state() == before);  // belge ve geri al durumu aynı
+    hr_undo();                 // geri al, öneri çağrısını değil son şekli geri alır
+    CHECK(std::string(hr_suggestions_json()) == "{\"suggestions\":[]}");
+}
+
+TEST(bridge_suggestions_follow_edits_and_undo) {
+    hr_reset();
+    hr_add_shape(0, 0, 0, 100, 100);
+    const int second = hr_add_shape(0, 20, 20, 100, 100);
+    CHECK(contains(hr_suggestions_json(), "\"spread\""));
+    hr_move_to(second, 500, 500);  // ayrılınca öneri kalkar
+    CHECK(std::string(hr_suggestions_json()) == "{\"suggestions\":[]}");
+    hr_undo();
+    CHECK(contains(hr_suggestions_json(), "\"spread\""));
+}
+
+TEST(bridge_suggestions_escape_text_and_keep_valid_utf8) {
+    hr_reset();
+    hr_add_shape(0, 0, 0, 100, 100);
+    hr_add_shape(0, 10, 10, 100, 100);
+    const std::string json = hr_suggestions_json();
+    CHECK(contains(json, "üst üste"));  // Türkçe karakterler bozulmadan
+    CHECK(json.find('\n') == std::string::npos);
+}
