@@ -90,3 +90,55 @@ TEST(from_parts_checks_the_image_number) {
     CHECK(!Document::from_parts({bad}, {}, 2, &error).has_value());
     CHECK(!error.empty());
 }
+
+TEST(document_lists_used_images_without_duplicates) {
+    Document doc;
+    const Id a = *doc.add_shape(ShapeKind::Rectangle, 0, 0, 10, 10);
+    const Id b = *doc.add_shape(ShapeKind::Rectangle, 0, 0, 10, 10);
+    const Id c = *doc.add_shape(ShapeKind::Rectangle, 0, 0, 10, 10);
+    CHECK(doc.used_images().empty());
+    doc.set_image(a, 4);
+    doc.set_image(b, 4);  // aynı resim iki şekilde
+    doc.set_image(c, 2);
+    const auto used = doc.used_images();
+    CHECK_EQ(2u, used.size());
+    CHECK(used.count(2) == 1 && used.count(4) == 1);
+    CHECK(used.count(kNoImage) == 0);
+}
+
+TEST(editor_keeps_images_alive_while_history_can_bring_them_back) {
+    Editor ed;
+    const Id id = *ed.add_shape(ShapeKind::Rectangle, 0, 0, 10, 10);
+    ed.set_image(id, 7);
+    CHECK(ed.remove_shape(id));
+    CHECK(ed.doc().used_images().empty());  // belge artık kullanmıyor
+    CHECK(ed.used_images().count(7) == 1);   // ama geri al geri getirebilir
+    CHECK(ed.undo());
+    CHECK_EQ(7, ed.doc().find(id)->image);
+}
+
+TEST(editor_drops_an_image_once_history_forgets_it) {
+    Editor ed;
+    const Id id = *ed.add_shape(ShapeKind::Rectangle, 0, 0, 10, 10);
+    ed.set_image(id, 7);
+    ed.remove_shape(id);
+    const Id other = *ed.add_shape(ShapeKind::Rectangle, 0, 0, 10, 10);
+    // Geçmiş 100 adımla sınırlı: 7'yi taşıyan anlık görüntüler dışarı itilene dek 7 yaşar
+    for (int i = 0; i < Editor::kMaxHistory + 2; ++i) CHECK(ed.move_to(other, i + 1, 0));
+    CHECK(ed.used_images().empty());
+}
+
+TEST(editor_counts_images_in_redo_and_running_gesture) {
+    Editor ed;
+    const Id id = *ed.add_shape(ShapeKind::Rectangle, 0, 0, 10, 10);
+    ed.set_image(id, 3);
+    CHECK(ed.undo());                               // resim geri alındı ama yinele geri getirir
+    CHECK(ed.doc().used_images().empty());
+    CHECK(ed.used_images().count(3) == 1);
+
+    CHECK(ed.redo());
+    CHECK(ed.begin_gesture());
+    CHECK(ed.set_image(id, kNoImage));              // hareket sürerken: başlangıç anlık görüntüsü 3'ü taşıyor
+    CHECK(ed.used_images().count(3) == 1);
+    CHECK(ed.cancel_gesture());
+}

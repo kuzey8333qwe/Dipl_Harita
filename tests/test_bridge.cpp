@@ -422,3 +422,34 @@ TEST(bridge_add_image_shape_rejects_bad_input_and_leaves_no_trace) {
     CHECK_EQ(1, hr_begin_gesture());                        // ve hareket açık kalmadı: yenisi başlayabiliyor
     CHECK_EQ(1, hr_cancel_gesture());
 }
+
+TEST(bridge_prune_removes_unused_images_but_keeps_undoable_ones) {
+    hr_reset();
+    const int used = add_image(tiny_png(10, 10));
+    const int orphan = add_image(tiny_png(20, 20));   // hiçbir şekle bağlanmadı
+    const int shape = hr_add_shape(0, 0, 0, 160, 80);
+    CHECK_EQ(1, hr_set_image(shape, used, 0));
+    CHECK_EQ(1, hr_prune_images());                    // yalnız yetim gider
+    CHECK_EQ(0, hr_image_size(orphan));
+    CHECK(hr_image_size(used) > 0);
+
+    CHECK_EQ(1, hr_remove(shape));                     // şekil silindi ama geri al duruyor
+    CHECK_EQ(0, hr_prune_images());
+    CHECK(hr_image_size(used) > 0);
+    CHECK_EQ(1, hr_undo());
+    CHECK(contains(state(), "\"image\":1"));            // resim yerinde
+    CHECK(contains(state(), "\"images\":[{\"id\":1,"));
+}
+
+TEST(bridge_prune_does_not_touch_the_document_or_history) {
+    hr_reset();
+    const int image = add_image(tiny_png(10, 10));
+    const int shape = hr_add_shape(0, 0, 0, 160, 80);
+    hr_set_image(shape, image, 1);
+    const std::string before = state();
+    CHECK_EQ(0, hr_prune_images());
+    CHECK(state() == before);
+    CHECK_EQ(0, hr_prune_images());                    // ikinci çağrı da zararsız
+    hr_reset();
+    CHECK_EQ(0, hr_prune_images());                    // boş harita
+}

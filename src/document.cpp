@@ -77,6 +77,14 @@ const Shape* Document::find(Id id) const {
     return nullptr;
 }
 
+std::set<ImageId> Document::used_images() const {
+    std::set<ImageId> used;
+    for (const Shape& shape : shapes_) {
+        if (shape.image != kNoImage) used.insert(shape.image);
+    }
+    return used;
+}
+
 Shape* Document::find_mutable(Id id) {
     for (Shape& shape : shapes_) {
         if (shape.id == id) return &shape;

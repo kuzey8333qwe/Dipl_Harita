@@ -154,6 +154,7 @@ function start(core) {
     async function loadImages(files) {
         const ids = [];
         const problems = [];
+        call('hr_prune_images'); // silinmiş şekillerin (geri alma hakkı da bitmiş) resimleri yer açsın
         for (const file of files) {
             if (file.size > MAX_IMAGE_BYTES) {
                 problems.push(`${file.name}: resim çok büyük (en çok 8 MB)`);

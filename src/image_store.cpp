@@ -49,15 +49,18 @@ bool ImageStore::erase(ImageId id) {
     return true;
 }
 
-void ImageStore::keep_only(const std::vector<ImageId>& keep) {
+int ImageStore::keep_only(const std::set<ImageId>& keep) {
+    int removed = 0;
     for (auto it = images_.begin(); it != images_.end();) {
-        if (std::find(keep.begin(), keep.end(), it->first) == keep.end()) {
+        if (keep.count(it->first) == 0) {
             total_bytes_ -= it->second.bytes.size();
             it = images_.erase(it);
+            ++removed;
         } else {
             ++it;
         }
     }
+    return removed;
 }
 
 }  // namespace harita

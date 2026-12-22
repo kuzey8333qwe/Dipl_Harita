@@ -190,6 +190,12 @@ HR_EXPORT int hr_add_image_shape(int kind, int image, double x, double y, double
     return *id;
 }
 
+// Hiçbir şekil ve geri al/yinele adımı kullanmayan resimleri depodan atar (yer açar); atılan sayıyı döner.
+// Şekli silmek resmi düşürmez, çünkü geri al şekli geri getirebilir: ancak geçmişten de çıkınca atılır.
+// ÇAĞIRMA ZAMANI: yalnız resim yükleme turunun BAŞINDA; eklenen ama henüz şekle bağlanmamış resim
+// "kullanılmıyor" görünür ve atılırdı.
+HR_EXPORT int hr_prune_images() { return images().keep_only(editor().used_images()); }
+
 HR_EXPORT int hr_image_size(int image) {
     const harita::StoredImage* found = images().find(image);
     return found == nullptr ? 0 : static_cast<int>(found->bytes.size());

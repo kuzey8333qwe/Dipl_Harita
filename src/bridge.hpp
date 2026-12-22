@@ -47,6 +47,9 @@ int hr_add_image(int length);
 int hr_set_image(int id, int image, int fit);
 // Resmi olan yeni şekil (genişlik w, yükseklik resmin oranından); ekleme + bağlama TEK geri al adımı. 0 = olmadı.
 int hr_add_image_shape(int kind, int image, double x, double y, double w);
+// Kullanılmayan resimleri atar (belge ve geri al geçmişi kullanmıyorsa); sayıyı döner. Yalnız bir resim yükleme
+// turunun BAŞINDA çağrılmalı: eklenmiş ama henüz şekle bağlanmamış resim de "kullanılmıyor" sayılır.
+int hr_prune_images();
 // Resmin baytları: boyut ve işaretçi (JS hemen kopyalamalı: HEAPU8.slice(p, p + n)).
 int hr_image_size(int image);
 const char* hr_image_data(int image);

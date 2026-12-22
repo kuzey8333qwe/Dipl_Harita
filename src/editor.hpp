@@ -2,6 +2,7 @@
 
 #include <deque>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 
@@ -52,6 +53,11 @@ public:
     bool can_redo() const { return !redo_.empty() && !gesture_active(); }
     int undo_count() const { return static_cast<int>(undo_.size()); }
     int redo_count() const { return static_cast<int>(redo_.size()); }
+
+    // Şu an belgenin VE geri al/yinele geçmişinin (sürmekteki hareketin başlangıcı dahil) kullandığı
+    // resim numaraları. Bir şekli silmek resmi hemen düşürmez: geri al şekli geri getirebilir, resim
+    // de yerinde olmalı. Depo temizliği bu kümenin DIŞINDAKİLERİ atar.
+    std::set<ImageId> used_images() const;
 
 private:
     template <class Fn>

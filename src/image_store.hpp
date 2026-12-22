@@ -2,6 +2,7 @@
 
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -36,8 +37,8 @@ public:
     // Resmi siler (yer açar); numarası bir daha verilmez. Yoksa false.
     bool erase(ImageId id);
 
-    // Verilen numaralar DIŞINDAKİ tüm resimleri siler (kaydederken kullanılmayanları atmak için).
-    void keep_only(const std::vector<ImageId>& keep);
+    // Verilen numaralar DIŞINDAKİ tüm resimleri siler; silinen sayısını döner.
+    int keep_only(const std::set<ImageId>& keep);
 
     int count() const { return static_cast<int>(images_.size()); }
     std::size_t total_bytes() const { return total_bytes_; }

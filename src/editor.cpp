@@ -55,6 +55,18 @@ bool Editor::set_fill(Id id, std::optional<Color> fill) {
 bool Editor::set_stroke(Id id, Color stroke) {
     return edit([&](Document& d) { return d.set_stroke(id, stroke); });
 }
+std::set<ImageId> Editor::used_images() const {
+    std::set<ImageId> used = doc_.used_images();
+    const auto add = [&used](const Document& d) {
+        const std::set<ImageId> more = d.used_images();
+        used.insert(more.begin(), more.end());
+    };
+    for (const Document& d : undo_) add(d);
+    for (const Document& d : redo_) add(d);
+    if (gesture_start_) add(*gesture_start_);
+    return used;
+}
+
 bool Editor::set_image(Id id, ImageId image) {
     return edit([&](Document& d) { return d.set_image(id, image); });
 }

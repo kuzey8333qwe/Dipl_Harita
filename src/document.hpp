@@ -1,6 +1,7 @@
 #pragma once
 
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -75,6 +76,9 @@ public:
     // arayüz ekran pikselini harita birimine çevirip verir (yakınlaştırınca da aynı his).
     // Negatif ya da NaN tolerans 0 sayılır. NaN içeren nokta hiçbir şeye denk gelmez.
     Hit hit_test(Point point, double arrow_tolerance) const;
+
+    // Şekillerin kullandığı resim numaraları (kNoImage hariç, tekrarsız, artan sırada).
+    std::set<ImageId> used_images() const;
 
     // Çizim sırası: baştaki en altta, sondaki en üstte.
     const std::vector<Shape>& shapes() const { return shapes_; }
