@@ -29,6 +29,7 @@ std::optional<Document> Document::from_parts(std::vector<Shape> shapes, std::vec
         if (kind < 0 || kind > 2) return fail("Şekil türü geçersiz.");
         if (!is_valid_geometry(s.x, s.y, s.w, s.h)) return fail("Şekil konumu ya da boyutu geçersiz.");
         if (!is_valid_text(s.text)) return fail("Şekil yazısı geçersiz (çok uzun ya da bozuk metin).");
+        if (s.image < kNoImage || s.image > kMaxImageId) return fail("Şekildeki resim numarası geçersiz.");
     }
 
     std::unordered_set<Id> shape_ids;
@@ -213,6 +214,13 @@ bool Document::set_stroke(Id id, Color stroke) {
     Shape* s = find_mutable(id);
     if (s == nullptr) return false;
     s->stroke = stroke;
+    return true;
+}
+
+bool Document::set_image(Id id, ImageId image) {
+    Shape* s = find_mutable(id);
+    if (s == nullptr || image < kNoImage || image > kMaxImageId) return false;
+    s->image = image;
     return true;
 }
 

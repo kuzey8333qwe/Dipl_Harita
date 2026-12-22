@@ -54,6 +54,10 @@ public:
     bool set_kind(Id id, ShapeKind kind);
     bool set_fill(Id id, std::optional<Color> fill);  // std::nullopt = içini boşalt
     bool set_stroke(Id id, Color stroke);
+    // Şekle resim bağlar (kNoImage = resmi kaldır). Numaranın deponun içinde gerçekten var olup
+    // olmadığına Document bakmaz (depoyu bilmez); o denetim Editor'ın üstündeki katmanda (köprü) yapılır.
+    // Aralık dışı numara (negatif, kMaxImageId üstü) reddedilir.
+    bool set_image(Id id, ImageId image);
 
     // Ok ekler. Reddedilir (std::nullopt): iki şekilden biri yoksa, from == to ise (kendine ok yok),
     // aynı yönde aynı çift için ok zaten varsa ya da ok sınırı doluysa. Ters yönde ok serbesttir.

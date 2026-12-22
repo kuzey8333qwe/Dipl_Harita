@@ -38,6 +38,7 @@ add_executable(harita_tests
   tests/test_bridge.cpp
   tests/test_load.cpp
   tests/test_serialize.cpp
+  tests/test_image_ref.cpp
 )
 target_link_libraries(harita_tests PRIVATE harita_core)
 add_test(NAME harita_tests COMMAND harita_tests)

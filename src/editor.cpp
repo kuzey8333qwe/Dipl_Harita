@@ -55,6 +55,9 @@ bool Editor::set_fill(Id id, std::optional<Color> fill) {
 bool Editor::set_stroke(Id id, Color stroke) {
     return edit([&](Document& d) { return d.set_stroke(id, stroke); });
 }
+bool Editor::set_image(Id id, ImageId image) {
+    return edit([&](Document& d) { return d.set_image(id, image); });
+}
 std::optional<Id> Editor::add_arrow(Id from, Id to) {
     return edit([&](Document& d) { return d.add_arrow(from, to); });
 }

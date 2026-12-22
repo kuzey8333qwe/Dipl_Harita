@@ -18,6 +18,13 @@ constexpr double kMaxCoord = 1e6;     // x ve y için en büyük mutlak değer
 constexpr double kMinSize = 1.0;      // genişlik ve yükseklik alt sınırı
 constexpr double kMaxSize = 100000.0; // genişlik ve yükseklik üst sınırı
 
+// Resmin numarası (ImageStore verir). Şekil resmin KENDİSİNİ değil yalnız bu numarayı taşır: geri al
+// her işlemde belgenin tam kopyasını saklar, resim baytları kopyalansaydı 100 adım yüzlerce MB olurdu.
+// 0 "resim yok" demektir; gerçek numaralar 1'den başlar.
+using ImageId = int;
+constexpr ImageId kNoImage = 0;
+constexpr ImageId kMaxImageId = 1000000;  // dosyadan gelen numara bunu aşamaz (sonsuz sayaç olmasın)
+
 enum class ShapeKind { Rectangle, RoundedRectangle, Ellipse };
 
 struct Color {
@@ -39,10 +46,11 @@ struct Shape {
     std::string text;           // UTF-8
     std::optional<Color> fill;  // std::nullopt = içi boş
     Color stroke{0x33, 0x33, 0x33};
+    ImageId image = kNoImage;  // şeklin içinde gösterilen resim; kNoImage = yok
 
     bool operator==(const Shape& o) const {
         return id == o.id && kind == o.kind && x == o.x && y == o.y && w == o.w && h == o.h &&
-               text == o.text && fill == o.fill && stroke == o.stroke;
+               text == o.text && fill == o.fill && stroke == o.stroke && image == o.image;
     }
     bool operator!=(const Shape& o) const { return !(*this == o); }
 };

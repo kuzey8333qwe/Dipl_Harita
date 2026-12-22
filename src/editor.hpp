@@ -33,6 +33,7 @@ public:
     bool set_kind(Id id, ShapeKind kind);
     bool set_fill(Id id, std::optional<Color> fill);
     bool set_stroke(Id id, Color stroke);
+    bool set_image(Id id, ImageId image);
     std::optional<Id> add_arrow(Id from, Id to);
     bool remove_arrow(Id id);
 
