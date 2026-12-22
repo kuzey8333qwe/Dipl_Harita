@@ -22,6 +22,7 @@ add_library(harita_core STATIC
   src/image.cpp
   src/image_store.cpp
   src/sha256.cpp
+  src/suggest.cpp
   src/bridge.cpp
 )
 target_include_directories(harita_core PUBLIC src)
@@ -44,6 +45,7 @@ add_executable(harita_tests
   tests/test_image_ref.cpp
   tests/test_image.cpp
   tests/test_sha256.cpp
+  tests/test_suggest.cpp
 )
 target_link_libraries(harita_tests PRIVATE harita_core)
 add_test(NAME harita_tests COMMAND harita_tests)

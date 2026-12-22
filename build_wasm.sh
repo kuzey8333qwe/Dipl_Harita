@@ -11,7 +11,7 @@ rm -f web/wasm/harita_core.*
 
 "$EMXX" -std=c++17 -O2 -Wall -Wextra -Wpedantic \
     src/shape.cpp src/geometry.cpp src/document.cpp src/editor.cpp src/serialize.cpp \
-    src/image.cpp src/image_store.cpp src/sha256.cpp src/bridge.cpp \
+    src/image.cpp src/image_store.cpp src/sha256.cpp src/suggest.cpp src/bridge.cpp \
     -sMODULARIZE -sEXPORT_NAME=createHarita '-sENVIRONMENT=web,node' \
     -sALLOW_MEMORY_GROWTH '-sEXPORTED_RUNTIME_METHODS=ccall,HEAPU8' \
     -o web/wasm/harita_core.js
