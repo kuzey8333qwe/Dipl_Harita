@@ -65,13 +65,13 @@ Ok      { id, kaynak_şekil_id, hedef_şekil_id, uç (ok ucu var/yok) }
 
 22 Ara'da sıra değişti (Kuzey onayı): renk, silme ve geri al 4. adıma alındı; resim ekleme Faz 2'den 6. adıma geldi.
 
-**İlerleme (20 Ara):** adım 1 ✅ (4 commit, 37 test) · adım 2 ✅ (4 commit, 105 test) · adım 3 ✅ (21 Ara; 4 commit, 111 test + wasm testi) · adım 4 ✅ (22 Ara; 4 commit + belge, 119 test + wasm testi, tarayıcıda elle denendi) · adım 5 ✅ (22 Ara; 6 commit, 162 test + wasm testi, tarayıcıda elle denendi: kaydet, aç, bozuk/yeni sürüm/dev dosya, kirli uyarısı) · adım 6 ✅ (22 Ara; 8 parça, ~14 commit, resim ekleme: ayrı resim dosyaları, SHA-256 özetle anılır, eksik resim yer tutucusu, sürüm 2 biçim; tarayıcıda elle denendi) · adım 7 (cila) sürüyor: SVG/PNG dışa aktarma ✅ (22 Ara), PWA ✅ (Node'da sınandı, gerçek tarayıcıda denenmedi), CI + GitHub Pages iş akışı yazıldı (Kuzey push edip Pages'i açınca canlanır).
+**İlerleme (20 Ara):** adım 1 ✅ (4 commit, 37 test) · adım 2 ✅ (4 commit, 105 test) · adım 3 ✅ (21 Ara; 4 commit, 111 test + wasm testi) · adım 4 ✅ (22 Ara; 4 commit + belge, 119 test + wasm testi, tarayıcıda elle denendi) · adım 5 ✅ (22 Ara; 6 commit, 162 test + wasm testi, tarayıcıda elle denendi: kaydet, aç, bozuk/yeni sürüm/dev dosya, kirli uyarısı) · adım 6 ✅ (22 Ara; 8 parça, ~14 commit, resim ekleme: ayrı resim dosyaları, SHA-256 özetle anılır, eksik resim yer tutucusu, sürüm 2 biçim; tarayıcıda elle denendi) · Faz 2.1 öneri motoru ✅ (23 Ara öncesi gece: çekirdek + köprü + panel, 250 test) · adım 7 (cila) sürüyor: SVG/PNG dışa aktarma ✅ (22 Ara), PWA ✅ (Node'da sınandı, gerçek tarayıcıda denenmedi), CI + GitHub Pages iş akışı yazıldı (Kuzey push edip Pages'i açınca canlanır).
 
 **Yedek plan:** 3. adımda WebAssembly bağlantısı takılırsa arayüz önce çekirdeğin yerel (masaüstü) sürümüyle sınanır; en kötü durumda çekirdek aynı arayüzle JavaScript'e taşınır. (Not: `emsdk` çalıştığı 20 Ara'da doğrulandı; risk düşük.)
 
 ## 5. MVP'den sonra (Faz 2, öncelik sırası senin)
 
-1. **Öneri motoru** (C++, kural tabanlı, çevrimdışı). Örnek kurallar:
+1. **Öneri motoru** ✅ (beş kuralın beşi yapıldı, bkz. DECISIONS 35; "Öneriler" paneli). Örnek kurallar:
    - Bütün şekiller aynı renkteyse: "Dalları renklerle ayırmak ister misin?"
    - Bir şekilden 7'den fazla ok çıkıyorsa: "Bunları gruplayabilirsin."
    - Metin çok uzunsa: "Kısalt ya da ikiye böl."

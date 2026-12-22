@@ -2,7 +2,7 @@
 
 Özgür bir zihin haritası uygulaması: şekil koy, içine yazı yaz, şekilleri okla bağla. Web, PC ve telefonda aynı kodla çalışır.
 
-**Durum:** adım 6/7 tamam, cila bitti sayılır: yazılı şekil, boş şekil ve aralarında ok; renk, tür, silme, geri al/yinele, kaydırma ve yakınlaştırma; **kaydet/aç** (sürümlü JSON, bozuk ve kötü niyetli dosyaya dayanıklı); **resim ekleme** (PNG/JPEG/WebP, ayrı dosyalar); **SVG/PNG dışa aktarma**. **PWA** (çevrimdışı, kurulur). Sırada: depoyu GitHub'a gönderip Pages'i açmak (Kuzey). Plan: [PLAN.md](PLAN.md), kararlar: [DECISIONS.md](DECISIONS.md).
+**Durum:** adım 6/7 tamam, cila bitti sayılır: yazılı şekil, boş şekil ve aralarında ok; renk, tür, silme, geri al/yinele, kaydırma ve yakınlaştırma; **kaydet/aç** (sürümlü JSON, bozuk ve kötü niyetli dosyaya dayanıklı); **resim ekleme** (PNG/JPEG/WebP, ayrı dosyalar); **SVG/PNG dışa aktarma**. **PWA** (çevrimdışı, kurulur). **Düzen önerileri** (kural tabanlı, çevrimdışı). Sırada: depoyu GitHub'a gönderip Pages'i açmak (Kuzey). Plan: [PLAN.md](PLAN.md), kararlar: [DECISIONS.md](DECISIONS.md).
 
 **Kullanım:** *Şekil ekle*; şekle çift tıkla (ya da Enter) yazı; *Ok* aracıyla (O) bir şekilden diğerine sürükle ya da iki şekle sırayla tıkla; boşluğu sürükle = kaydır, teker = yakınlaştır, F = hepsini göster; Delete = sil, Ctrl+Z / Ctrl+Y = geri al / yinele; Esc = vazgeç. *Resim* düğmesi (ya da resmi pencereye sürükle) şekle resim koyar.
 
@@ -41,6 +41,10 @@ Araç çubuğunda **Kaydet** (Ctrl+S) `harita.json` indirir, **Aç** (Ctrl+O) bi
 
 Resimler haritanın içine gömülmez: **Kaydet** `harita.json` ile birlikte her resim için `resim-<sha256>.png/jpg/webp` indirir ve harita resmi içeriğinin SHA-256 özetiyle anar. **Aç**ta `.json` ile resim dosyalarını birlikte seç (dosya adı önemsiz, içerik özetle eşleşir). Resim dosyası elde yoksa harita yine açılır ve şekilde "Resim dosyası yok" yazar; dosyayı sonradan haritayla birlikte açınca yerine oturur. Sürüm 1 (resimsiz) dosyalar okunmaya devam eder.
 
+## Düzen önerileri
+
+Başlıktaki **Öneriler** düğmesi (sayaçlı) bir panel açar. Kurallar sabit ve açıklanabilir: üst üste binen şekiller, bir şekilden 7'den çok ok çıkması, 80 karakterden / 4 satırdan uzun yazı, bütün şekillerin aynı renkte olması, resimsiz yaprak şekiller. Öneriye tıklayınca ilgili şekiller turuncu çerçeveyle vurgulanır ve görünüme getirilir; sorun giderilince öneri kendiliğinden kalkar. Öneri belgeyi değiştirmez, yapay zekâ ya da internet kullanmaz.
+
 ## Dışa aktarma
 
 **SVG** ve **PNG** düğmeleri haritayı bir görüntü olarak indirir (paylaşmak için; haritayı yeniden açmak için **Kaydet** kullanılır). SVG tek dosyadır (resimler gömülür), her boyda keskindir; PNG 2 kat çözünürlüktedir. Haritadaki yazı kod olarak çalışamaz: her değer kaçışlanır, `<image>` yalnız PNG/JPEG/WebP data adresi alır.
@@ -68,4 +72,4 @@ cmake --build build --config Debug
 ctest --test-dir build -C Debug --output-on-failure
 ```
 
-226 test (+ `node tests/wasm_test.js`, `export_test.js`, `pwa_test.js`); rastgele işlem dizileri, rastgele bozulmuş dosyalar, bilerek bozulmuş kodu yakalama denemeleri ve her kararın gerekçesi [DECISIONS.md](DECISIONS.md)'de.
+250 test (+ `node tests/wasm_test.js`, `export_test.js`, `pwa_test.js`); rastgele işlem dizileri, rastgele bozulmuş dosyalar, bilerek bozulmuş kodu yakalama denemeleri ve her kararın gerekçesi [DECISIONS.md](DECISIONS.md)'de.
