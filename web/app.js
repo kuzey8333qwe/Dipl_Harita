@@ -31,6 +31,12 @@ const openButton = document.getElementById('open');
 const saveButton = document.getElementById('save');
 const fileInput = document.getElementById('file');
 
+const addImageButton = document.getElementById('add-image');
+const imageInput = document.getElementById('image-input');
+
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024; // çekirdekteki kMaxImageBytes ile aynı
+const IMAGE_WIDTH = 220; // yeni resimli şeklin genişliği; yükseklik resmin oranından gelir
+const IMAGE_TYPES = /\.(png|jpe?g|webp)$/i;
 const MAX_FILE_BYTES = 32 * 1024 * 1024; // çekirdekteki kMaxFileBytes ile aynı; üstü hiç okunmaz
 const FILE_NAME = 'harita.json';
 const DOUBLE_TAP_MS = 400;
@@ -111,11 +117,107 @@ function start(core) {
         render(`Açıldı: ${file.name} (${state.shapes.length} şekil, ${state.arrows.length} ok)`);
     }
 
+    // --- Resimler ---
+    // Resim baytları çekirdekte durur; çizim için her resimden bir Blob adresi üretilir. Adres özetle
+    // (sha) anılır: aynı resim bir kez üretilir, haritadan kalkınca (kaydederken atılınca) serbest bırakılır.
+    const pictureUrls = new Map(); // sha -> blob adresi
+    const brokenPictures = new Set(); // tarayıcının açamadığı resimlerin özetleri
+
+    function syncPictures() {
+        const alive = new Set(state.images.map((image) => image.sha));
+        for (const [sha, url] of pictureUrls) {
+            if (!alive.has(sha)) {
+                URL.revokeObjectURL(url);
+                pictureUrls.delete(sha);
+                brokenPictures.delete(sha);
+            }
+        }
+        for (const image of state.images) {
+            if (pictureUrls.has(image.sha)) continue;
+            const size = call('hr_image_size', image.id);
+            const pointer = core.ccall('hr_image_data', 'number', ['number'], [image.id]);
+            // slice kopyalar: bellek büyüyüp HEAPU8 yenilense de adres eskimez
+            const bytes = core.HEAPU8.slice(pointer, pointer + size);
+            pictureUrls.set(image.sha, URL.createObjectURL(new Blob([bytes], { type: image.mime })));
+        }
+    }
+
+    // render() için { resim numarası -> { sha, url } }
+    const picturesById = () =>
+        new Map(state.images.map((image) => [image.id, { sha: image.sha, url: pictureUrls.get(image.sha) }]));
+
+    function readImageFile(file) {
+        return file.arrayBuffer().then((buffer) => new Uint8Array(buffer));
+    }
+
+    // Dosyaları çekirdeğe yükler; resim numaralarını (başarısızlar atlanır) ve hata metinlerini döner.
+    async function loadImages(files) {
+        const ids = [];
+        const problems = [];
+        for (const file of files) {
+            if (file.size > MAX_IMAGE_BYTES) {
+                problems.push(`${file.name}: resim çok büyük (en çok 8 MB)`);
+                continue;
+            }
+            let bytes;
+            try {
+                bytes = await readImageFile(file);
+            } catch (error) {
+                console.error(error);
+                problems.push(`${file.name}: okunamadı`);
+                continue;
+            }
+            const pointer = call('hr_buffer', bytes.length);
+            if (pointer === 0) {
+                problems.push(`${file.name}: resim çok büyük`);
+                continue;
+            }
+            core.HEAPU8.set(bytes, pointer); // hr_buffer'dan SONRA oku (bellek büyüyebilir)
+            const id = call('hr_add_image', bytes.length);
+            if (id === 0) problems.push(`${file.name}: ${core.ccall('hr_last_error', 'string', [], [])}`);
+            else ids.push(id);
+        }
+        return { ids, problems };
+    }
+
+    // Resimleri haritaya koyar. `target`: tek resim ve geçerli bir şekil varsa o şeklin içine girer;
+    // yoksa her resim için yeni bir şekil açılır (`at` dünya noktası, yoksa ekranın ortası, basamak basamak).
+    async function addImages(files, { target = 0, at = null } = {}) {
+        closeEditor(true);
+        const { ids, problems } = await loadImages(files);
+        let added = 0;
+        const box = canvas.getBoundingClientRect();
+        const origin = at ?? toWorld({ x: box.width / 2, y: box.height / 2 });
+        for (const id of ids) {
+            let shape;
+            if (ids.length === 1 && target && findShape(target)) {
+                shape = call('hr_set_image', target, id, 1) === 1 ? target : 0;
+            } else {
+                const step = ((state.shapes.length + added) % 8) * 30; // üst üste tam binmesin (bkz. addShape)
+                shape = call('hr_add_image_shape', Number(kindSelect.value), id, origin.x - IMAGE_WIDTH / 2 + step,
+                    origin.y - IMAGE_WIDTH / 4 + step, IMAGE_WIDTH);
+            }
+            if (shape === 0) problems.push('resim şekle bağlanamadı (sınır dolmuş olabilir)');
+            else {
+                selected = shape;
+                added += 1;
+            }
+        }
+        setMode('select');
+        const parts = [];
+        if (added) parts.push(`${added} resim eklendi`);
+        if (problems.length) parts.push(problems.join(' · '));
+        render(parts.length ? parts.join(' · ') : undefined);
+    }
+
+    const isImageFile = (file) => /^image\/(png|jpeg|webp)$/.test(file.type) || IMAGE_TYPES.test(file.name);
+
     const findShape = (id) => state.shapes.find((s) => s.id === id);
     const findArrow = (id) => state.arrows.find((a) => a.id === id);
 
     function render(message) {
         state = readState();
+        syncPictures();
         if (!findShape(selected) && !findArrow(selected)) selected = 0;
         if (!findShape(source)) source = 0;
 
@@ -124,7 +226,18 @@ function start(core) {
             const from = findShape(action.from);
             preview = [from.x + from.w / 2, from.y + from.h / 2, action.to.x, action.to.y];
         }
-        drawScene(world, state, { selected, source, preview });
+        drawScene(world, state, {
+            selected,
+            source,
+            preview,
+            pictures: picturesById(),
+            broken: brokenPictures,
+            onImageError: (sha) => {
+                if (brokenPictures.has(sha)) return;
+                brokenPictures.add(sha); // bozuk piksel verisi: yer tutucuya dön
+                render();
+            },
+        });
         updateButtons();
 
         const hint = mode === 'arrow' ? 'Ok: bir şekilden diğerine sürükle (ya da ikisine sırayla tıkla)' : '';
@@ -166,7 +279,8 @@ function start(core) {
         call('hr_begin_gesture');
         const accepted = text === shape.text || call('hr_set_text', shape.id, text) === 1;
         call('hr_set_kind', shape.id, kind);
-        if (accepted) call('hr_resize', shape.id, size.w, size.h);
+        // Resimli şeklin boyutu resmin oranıdır; yazı onu bozmasın (yazı resmin üstüne biner).
+        if (accepted && !shape.image) call('hr_resize', shape.id, size.w, size.h);
         call('hr_end_gesture');
         render(accepted ? undefined : 'Yazı çok uzun, kaydedilmedi.');
     }
@@ -489,11 +603,28 @@ function start(core) {
         fileInput.value = ''; // aynı dosya yeniden seçilince de "change" gelsin
         openFile(file);
     });
-    // Dosyayı pencereye sürükleyip bırakmak da açar (yoksa tarayıcı dosyayı kendi açardı).
+    addImageButton.addEventListener('click', () => imageInput.click());
+    imageInput.addEventListener('change', () => {
+        const files = [...imageInput.files];
+        imageInput.value = '';
+        // Tek resim ve bir şekil seçiliyse o şeklin içine girer; yoksa her resim yeni şekil olur.
+        addImages(files, { target: findShape(selected) ? selected : 0 });
+    });
+
+    // Dosyayı pencereye sürükleyip bırakmak da çalışır (yoksa tarayıcı dosyayı kendi açardı):
+    // resimler haritaya girer (bir şeklin üstüne bırakılırsa o şekle), JSON haritayı açar.
     window.addEventListener('dragover', (event) => event.preventDefault());
     window.addEventListener('drop', (event) => {
         event.preventDefault();
-        openFile(event.dataTransfer?.files?.[0]);
+        const files = [...(event.dataTransfer?.files ?? [])];
+        const images = files.filter(isImageFile);
+        if (images.length > 0 && images.length === files.length) {
+            const at = toWorld(screenPoint(event));
+            const hit = call('hr_shape_at', at.x, at.y);
+            addImages(images, { target: hit, at });
+        } else {
+            openFile(files[0]);
+        }
     });
 
     textButton.addEventListener('click', () => openEditor(selected));
@@ -519,7 +650,7 @@ function start(core) {
     addButton.addEventListener('click', addShape);
     selectButton.addEventListener('click', () => setMode('select'));
     arrowButton.addEventListener('click', () => setMode('arrow'));
-    for (const button of [addButton, selectButton, arrowButton, zoomInButton, zoomOutButton, fitButton, openButton, saveButton]) {
+    for (const button of [addButton, selectButton, arrowButton, zoomInButton, zoomOutButton, fitButton, openButton, saveButton, addImageButton]) {
         button.disabled = false;
     }
     applyView();

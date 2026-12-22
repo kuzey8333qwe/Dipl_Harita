@@ -68,6 +68,22 @@ harita::Color color_from(int rgb) {
             static_cast<std::uint8_t>((rgb >> 8) & 0xFF), static_cast<std::uint8_t>(rgb & 0xFF)};
 }
 
+// Genişliği korur, yüksekliği resmin en-boy oranına göre ayarlar. Sınırlara (1..100000) sığmazsa
+// genişliği de ayarlar: çok uzun bir resim yüksekliğe, çok yatık bir resim alt sınıra göre oturur.
+void fit_to_image(const harita::ImageInfo& info, double& w, double& h) {
+    const double ratio = static_cast<double>(info.height) / static_cast<double>(info.width);
+    h = w * ratio;
+    if (h > harita::kMaxSize) {
+        h = harita::kMaxSize;
+        w = h / ratio;
+    }
+    if (h < harita::kMinSize) {
+        h = harita::kMinSize;
+        w = h / ratio;
+    }
+    w = std::clamp(w, harita::kMinSize, harita::kMaxSize);
+}
+
 }  // namespace
 
 extern "C" {
@@ -143,20 +159,7 @@ HR_EXPORT int hr_set_image(int id, int image, int fit) {
     const double old_h = shape->h;
     double w = old_w;
     double h = old_h;
-    if (fit != 0 && image != harita::kNoImage) {
-        const harita::ImageInfo& info = images().find(image)->info;
-        const double ratio = static_cast<double>(info.height) / static_cast<double>(info.width);
-        h = w * ratio;
-        if (h > harita::kMaxSize) {  // çok uzun resim: yüksekliğe göre
-            h = harita::kMaxSize;
-            w = h / ratio;
-        }
-        if (h < harita::kMinSize) {  // çok yatık resim
-            h = harita::kMinSize;
-            w = h / ratio;
-        }
-        w = std::clamp(w, harita::kMinSize, harita::kMaxSize);
-    }
+    if (fit != 0 && image != harita::kNoImage) fit_to_image(images().find(image)->info, w, h);
 
     if (!editor().begin_gesture()) return 0;  // başka bir hareket sürerken bağlanmaz
     const bool ok = editor().set_image(id, image) && (w == old_w && h == old_h ? true : editor().resize(id, w, h));
@@ -166,6 +169,25 @@ HR_EXPORT int hr_set_image(int id, int image, int fit) {
     }
     editor().end_gesture();
     return 1;
+}
+
+// Resmi olan yeni şekil: şekil ekleme + resim bağlama + boyutu orana getirme TEK geri al adımı.
+// Genişlik `w` istenir, yükseklik resmin oranından gelir. Başarısızsa 0 ve harita değişmez.
+HR_EXPORT int hr_add_image_shape(int kind, int image, double x, double y, double w) {
+    if (!valid_kind(kind) || !images().contains(image)) return 0;
+    double width = w;
+    double height = w;
+    if (!(w > 0)) return 0;  // NaN ve sıfır/negatif
+    fit_to_image(images().find(image)->info, width, height);
+
+    if (!editor().begin_gesture()) return 0;
+    const auto id = editor().add_shape(static_cast<harita::ShapeKind>(kind), x, y, width, height);
+    if (!id || !editor().set_image(*id, image)) {
+        editor().cancel_gesture();
+        return 0;
+    }
+    editor().end_gesture();
+    return *id;
 }
 
 HR_EXPORT int hr_image_size(int image) {

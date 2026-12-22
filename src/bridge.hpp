@@ -45,6 +45,8 @@ const char* hr_state_json();
 int hr_add_image(int length);
 // Şekle resim bağlar (image 0 = kaldır). fit=1: şekil resmin en-boy oranına getirilir. Tek geri al adımı.
 int hr_set_image(int id, int image, int fit);
+// Resmi olan yeni şekil (genişlik w, yükseklik resmin oranından); ekleme + bağlama TEK geri al adımı. 0 = olmadı.
+int hr_add_image_shape(int kind, int image, double x, double y, double w);
 // Resmin baytları: boyut ve işaretçi (JS hemen kopyalamalı: HEAPU8.slice(p, p + n)).
 int hr_image_size(int image);
 const char* hr_image_data(int image);

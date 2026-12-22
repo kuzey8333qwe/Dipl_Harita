@@ -394,3 +394,31 @@ TEST(bridge_successful_load_drops_the_old_maps_images) {
     CHECK_EQ(0, load("bozuk"));
     CHECK(contains(state(), "\"images\":[{"));
 }
+
+TEST(bridge_add_image_shape_is_one_undo_step) {
+    hr_reset();
+    const int image = add_image(tiny_png(300, 150));
+    const int shape = hr_add_image_shape(1, image, 50, 60, 200);
+    CHECK_EQ(1, shape);
+    CHECK(contains(state(), "\"x\":50,\"y\":60,\"w\":200,\"h\":100"));
+    CHECK(contains(state(), "\"image\":1"));
+    CHECK_EQ(1, hr_undo());                       // şekil ve bağlantı birlikte gider
+    CHECK(contains(state(), "\"shapes\":[]"));
+    CHECK_EQ(0, hr_undo());
+    CHECK_EQ(1, hr_redo());
+    CHECK(contains(state(), "\"image\":1"));
+}
+
+TEST(bridge_add_image_shape_rejects_bad_input_and_leaves_no_trace) {
+    hr_reset();
+    const int image = add_image(tiny_png(10, 10));
+    CHECK_EQ(0, hr_add_image_shape(1, 99, 0, 0, 200));      // olmayan resim
+    CHECK_EQ(0, hr_add_image_shape(7, image, 0, 0, 200));   // geçersiz tür
+    CHECK_EQ(0, hr_add_image_shape(1, image, 0, 0, 0));     // genişlik sıfır
+    CHECK_EQ(0, hr_add_image_shape(1, image, 0, 0, -5));
+    CHECK_EQ(0, hr_add_image_shape(1, image, 2e6, 0, 200)); // konum sınır dışı
+    CHECK(contains(state(), "\"shapes\":[]"));
+    CHECK(contains(state(), "\"canUndo\":false"));          // yarım kalan hareket geri al noktası bırakmadı
+    CHECK_EQ(1, hr_begin_gesture());                        // ve hareket açık kalmadı: yenisi başlayabiliyor
+    CHECK_EQ(1, hr_cancel_gesture());
+}

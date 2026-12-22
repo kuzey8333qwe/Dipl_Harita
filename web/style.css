@@ -97,6 +97,34 @@ button[aria-pressed="true"] {
     fill: #fff;
 }
 
+/* Resimli şekil: yazı resmin üstünde okunsun (beyaz kenar). Resim ve çerçeve tıklamayı şekle bırakır. */
+#canvas text.on-image {
+    stroke: #fff;
+    stroke-width: 4px;
+    paint-order: stroke;
+    stroke-linejoin: round;
+}
+
+#canvas .picture,
+#canvas .frame,
+#canvas .picture-missing {
+    pointer-events: none;
+}
+
+#canvas .frame {
+    stroke-width: 2;
+}
+
+#canvas .picture-missing {
+    fill: #e5e7eb;
+    stroke: none;
+}
+
+#canvas text.picture-note {
+    fill: #6b7280;
+    font-size: 13px;
+}
+
 #canvas .arrow {
     stroke: #555;
     stroke-width: 2;
