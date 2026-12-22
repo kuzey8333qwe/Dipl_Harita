@@ -1,0 +1,3 @@
+# bash betikleri her yerde LF olmali (CRLF olursa Linux'ta calismaz)
+*.sh text eol=lf
+*.yml text eol=lf

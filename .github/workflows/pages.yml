@@ -1,0 +1,60 @@
+# Her push ve çekme isteğinde: C++ testleri (Linux/gcc), WebAssembly derlemesi, Node testleri.
+# main'e push'ta ayrıca web/ klasörü GitHub Pages'e yayınlanır (derlenmiş wasm ile; wasm depoda tutulmaz).
+# Bir kez elle yapılacak: depo Ayarlar > Pages > Kaynak: "GitHub Actions" (özel depoda Pages ücretli planda).
+name: Test ve yayın
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: C++ testleri (gcc)
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+          ctest --test-dir build --output-on-failure
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 7.0.0 # yerelde denenen sürümle aynı (sürüm değişince önce yerelde dene)
+
+      - name: WebAssembly derle
+        run: bash build_wasm.sh
+
+      - name: Node testleri (wasm, dışa aktarma, PWA)
+        run: |
+          node tests/wasm_test.js
+          node tests/export_test.js
+          node tests/pwa_test.js
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

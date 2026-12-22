@@ -1,8 +1,8 @@
-﻿# Dipl_Harita
+# Dipl_Harita
 
 Özgür bir zihin haritası uygulaması: şekil koy, içine yazı yaz, şekilleri okla bağla. Web, PC ve telefonda aynı kodla çalışır.
 
-**Durum:** adım 6/7 tamam, cila sürüyor: yazılı şekil, boş şekil ve aralarında ok; renk, tür, silme, geri al/yinele, kaydırma ve yakınlaştırma; **kaydet/aç** (sürümlü JSON, bozuk ve kötü niyetli dosyaya dayanıklı); **resim ekleme** (PNG/JPEG/WebP, ayrı dosyalar); **SVG/PNG dışa aktarma**. Sırada: çevrimdışı kurulum (PWA), canlı demo. Plan: [PLAN.md](PLAN.md), kararlar: [DECISIONS.md](DECISIONS.md).
+**Durum:** adım 6/7 tamam, cila bitti sayılır: yazılı şekil, boş şekil ve aralarında ok; renk, tür, silme, geri al/yinele, kaydırma ve yakınlaştırma; **kaydet/aç** (sürümlü JSON, bozuk ve kötü niyetli dosyaya dayanıklı); **resim ekleme** (PNG/JPEG/WebP, ayrı dosyalar); **SVG/PNG dışa aktarma**. **PWA** (çevrimdışı, kurulur). Sırada: depoyu GitHub'a gönderip Pages'i açmak (Kuzey). Plan: [PLAN.md](PLAN.md), kararlar: [DECISIONS.md](DECISIONS.md).
 
 **Kullanım:** *Şekil ekle*; şekle çift tıkla (ya da Enter) yazı; *Ok* aracıyla (O) bir şekilden diğerine sürükle ya da iki şekle sırayla tıkla; boşluğu sürükle = kaydır, teker = yakınlaştır, F = hepsini göster; Delete = sil, Ctrl+Z / Ctrl+Y = geri al / yinele; Esc = vazgeç. *Resim* düğmesi (ya da resmi pencereye sürükle) şekle resim koyar.
 
@@ -45,6 +45,10 @@ Resimler haritanın içine gömülmez: **Kaydet** `harita.json` ile birlikte her
 
 **SVG** ve **PNG** düğmeleri haritayı bir görüntü olarak indirir (paylaşmak için; haritayı yeniden açmak için **Kaydet** kullanılır). SVG tek dosyadır (resimler gömülür), her boyda keskindir; PNG 2 kat çözünürlüktedir. Haritadaki yazı kod olarak çalışamaz: her değer kaçışlanır, `<image>` yalnız PNG/JPEG/WebP data adresi alır.
 
+## Telefona/masaüstüne kurulum (PWA) ve canlı demo
+
+Sayfa bir **PWA**dır: tarayıcıdan "Uygulamayı yükle / Ana ekrana ekle" ile kurulur, internet yokken de açılır (uygulamanın kendi dosyaları önbelleğe alınır; harita hiçbir yere gönderilmez). Yayın GitHub Pages ile yapılır: `.github/workflows/pages.yml` her push'ta C++ testlerini (gcc), WebAssembly derlemesini ve Node testlerini koşar, `main` dalına push'ta `web/` klasörünü yayınlar. Bir kez elle: depo **Ayarlar > Pages > Kaynak: GitHub Actions** (özel depoda Pages ücretli planda). Çıktı `https://<kullanıcı>.github.io/Dipl_Harita/` adresinde olur.
+
 ## Tarayıcıda çalıştırma
 
 [emsdk](https://emscripten.org) gerekir (betik `C:\Projeler\emsdk` ya da `$env:EMSDK` yolunu kullanır).
@@ -54,7 +58,7 @@ powershell -ExecutionPolicy Bypass -File build_wasm.ps1
 python -m http.server 8000 --bind 127.0.0.1 --directory web
 ```
 
-Sonra `http://127.0.0.1:8000`. Sayfa dosyadan (`file://`) açılınca çalışmaz. WASM testi: `node tests/wasm_test.js`, dışa aktarma testi: `node tests/export_test.js`.
+Sonra `http://127.0.0.1:8000`. Sayfa dosyadan (`file://`) açılınca çalışmaz. WASM testi: `node tests/wasm_test.js`, dışa aktarma testi: `node tests/export_test.js`, çevrimdışı mantığı: `node tests/pwa_test.js`. Linux/macOS/CI'da derleme: `bash build_wasm.sh` (Windows: `build_wasm.ps1`).
 
 ## Derleme ve test (Windows, Visual Studio 2026)
 
@@ -64,4 +68,4 @@ cmake --build build --config Debug
 ctest --test-dir build -C Debug --output-on-failure
 ```
 
-226 test (+ `node tests/wasm_test.js` ve `node tests/export_test.js`); rastgele işlem dizileri, rastgele bozulmuş dosyalar, bilerek bozulmuş kodu yakalama denemeleri ve her kararın gerekçesi [DECISIONS.md](DECISIONS.md)'de.
+226 test (+ `node tests/wasm_test.js`, `export_test.js`, `pwa_test.js`); rastgele işlem dizileri, rastgele bozulmuş dosyalar, bilerek bozulmuş kodu yakalama denemeleri ve her kararın gerekçesi [DECISIONS.md](DECISIONS.md)'de.

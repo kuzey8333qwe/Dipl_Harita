@@ -65,7 +65,7 @@ Ok      { id, kaynak_şekil_id, hedef_şekil_id, uç (ok ucu var/yok) }
 
 22 Ara'da sıra değişti (Kuzey onayı): renk, silme ve geri al 4. adıma alındı; resim ekleme Faz 2'den 6. adıma geldi.
 
-**İlerleme (20 Ara):** adım 1 ✅ (4 commit, 37 test) · adım 2 ✅ (4 commit, 105 test) · adım 3 ✅ (21 Ara; 4 commit, 111 test + wasm testi) · adım 4 ✅ (22 Ara; 4 commit + belge, 119 test + wasm testi, tarayıcıda elle denendi) · adım 5 ✅ (22 Ara; 6 commit, 162 test + wasm testi, tarayıcıda elle denendi: kaydet, aç, bozuk/yeni sürüm/dev dosya, kirli uyarısı) · adım 6 ✅ (22 Ara; 8 parça, ~14 commit, resim ekleme: ayrı resim dosyaları, SHA-256 özetle anılır, eksik resim yer tutucusu, sürüm 2 biçim; tarayıcıda elle denendi) · adım 7 (cila) sürüyor: SVG/PNG dışa aktarma ✅ (22 Ara), PWA ve canlı demo sırada.
+**İlerleme (20 Ara):** adım 1 ✅ (4 commit, 37 test) · adım 2 ✅ (4 commit, 105 test) · adım 3 ✅ (21 Ara; 4 commit, 111 test + wasm testi) · adım 4 ✅ (22 Ara; 4 commit + belge, 119 test + wasm testi, tarayıcıda elle denendi) · adım 5 ✅ (22 Ara; 6 commit, 162 test + wasm testi, tarayıcıda elle denendi: kaydet, aç, bozuk/yeni sürüm/dev dosya, kirli uyarısı) · adım 6 ✅ (22 Ara; 8 parça, ~14 commit, resim ekleme: ayrı resim dosyaları, SHA-256 özetle anılır, eksik resim yer tutucusu, sürüm 2 biçim; tarayıcıda elle denendi) · adım 7 (cila) sürüyor: SVG/PNG dışa aktarma ✅ (22 Ara), PWA ✅ (Node'da sınandı, gerçek tarayıcıda denenmedi), CI + GitHub Pages iş akışı yazıldı (Kuzey push edip Pages'i açınca canlanır).
 
 **Yedek plan:** 3. adımda WebAssembly bağlantısı takılırsa arayüz önce çekirdeğin yerel (masaüstü) sürümüyle sınanır; en kötü durumda çekirdek aynı arayüzle JavaScript'e taşınır. (Not: `emsdk` çalıştığı 20 Ara'da doğrulandı; risk düşük.)
 
