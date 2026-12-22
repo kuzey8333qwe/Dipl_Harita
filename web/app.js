@@ -30,6 +30,8 @@ const zoomLabel = document.getElementById('zoom-label');
 const openButton = document.getElementById('open');
 const saveButton = document.getElementById('save');
 const fileInput = document.getElementById('file');
+const exportSvgButton = document.getElementById('export-svg');
+const exportPngButton = document.getElementById('export-png');
 
 const addImageButton = document.getElementById('add-image');
 const imageInput = document.getElementById('image-input');
@@ -104,6 +106,63 @@ function start(core) {
         const parts = [`${FILE_NAME}${pictures.length ? ` ve ${pictures.length} resim` : ''} indirmeye gönderildi (tarayıcı konum ya da çoklu indirme izni sorabilir)`];
         if (absent) parts.push(`${absent} resmin dosyası elde yok, kaydedilmedi`);
         render(parts.join(' · '));
+    }
+
+    // --- Dışa aktarma (SVG, PNG): görüntü olarak paylaşmak için; harita dosyası değildir, geri açılmaz ---
+    function bytesToBase64(bytes) {
+        let binary = '';
+        for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        return btoa(binary);
+    }
+
+    // Resim baytları çekirdekten alınıp data: adresine çevrilir (SVG tek dosya olsun, dışarıya bağlı kalmasın).
+    function pictureDataUris() {
+        const uris = new Map();
+        for (const image of state.images) {
+            if (image.missing) continue;
+            const size = call('hr_image_size', image.id);
+            const pointer = core.ccall('hr_image_data', 'number', ['number'], [image.id]);
+            uris.set(image.id, `data:${image.mime};base64,${bytesToBase64(core.HEAPU8.subarray(pointer, pointer + size))}`);
+        }
+        return uris;
+    }
+
+    function exportSvg() {
+        closeEditor(true);
+        const svg = buildSvg(state, pictureDataUris());
+        if (!svg) return render('Dışa aktarılacak şekil yok.');
+        download('harita.svg', new Blob([svg], { type: 'image/svg+xml' }));
+        render('harita.svg indirmeye gönderildi (resim olarak; haritayı yeniden açmak için Kaydet düğmesini kullanın).');
+    }
+
+    const PNG_MAX_SIDE = 8192; // tarayıcıların tuval sınırlarının altında
+    const PNG_MAX_PIXELS = 40e6;
+
+    async function exportPng() {
+        closeEditor(true);
+        const svg = buildSvg(state, pictureDataUris());
+        if (!svg) return render('Dışa aktarılacak şekil yok.');
+        const size = /<svg [^>]*width="([\d.]+)" height="([\d.]+)"/.exec(svg);
+        const width = Number(size[1]);
+        const height = Number(size[2]);
+        // 2 kat çözünürlük (net olsun); çok büyük haritada tuval sınırlarına göre kısılır
+        const scale = Math.min(2, PNG_MAX_SIDE / Math.max(width, height), Math.sqrt(PNG_MAX_PIXELS / (width * height)));
+        try {
+            const image = new Image();
+            image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+            await image.decode();
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(width * scale));
+            canvas.height = Math.max(1, Math.round(height * scale));
+            canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+            const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+            if (!blob) throw new Error('toBlob boş döndü');
+            download('harita.png', blob);
+            render(`harita.png indirmeye gönderildi (${canvas.width}×${canvas.height} piksel).`);
+        } catch (error) {
+            console.error(error);
+            render('PNG oluşturulamadı (harita çok büyük olabilir); SVG olarak indirmeyi deneyin.');
+        }
     }
 
     const isJsonFile = (file) => /\.json$/i.test(file.name) || file.type === 'application/json';
@@ -649,6 +708,8 @@ function start(core) {
     });
 
     saveButton.addEventListener('click', saveFile);
+    exportSvgButton.addEventListener('click', exportSvg);
+    exportPngButton.addEventListener('click', exportPng);
     openButton.addEventListener('click', () => fileInput.click());
     fileInput.addEventListener('change', () => {
         const files = [...fileInput.files];
@@ -702,7 +763,7 @@ function start(core) {
     addButton.addEventListener('click', addShape);
     selectButton.addEventListener('click', () => setMode('select'));
     arrowButton.addEventListener('click', () => setMode('arrow'));
-    for (const button of [addButton, selectButton, arrowButton, zoomInButton, zoomOutButton, fitButton, openButton, saveButton, addImageButton]) {
+    for (const button of [addButton, selectButton, arrowButton, zoomInButton, zoomOutButton, fitButton, openButton, saveButton, addImageButton, exportSvgButton, exportPngButton]) {
         button.disabled = false;
     }
     applyView();

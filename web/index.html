@@ -13,6 +13,8 @@
             <button id="open" type="button" title="Haritayı dosyadan aç (Ctrl+O)" disabled>Aç</button>
             <button id="save" type="button" title="Haritayı dosyaya kaydet (Ctrl+S)" disabled>Kaydet</button>
             <input id="file" type="file" accept=".json,application/json,image/png,image/jpeg,image/webp" multiple hidden>
+            <button id="export-svg" type="button" title="Haritayı SVG resmi olarak indir (vektör, her boyda keskin)" disabled>SVG</button>
+            <button id="export-png" type="button" title="Haritayı PNG resmi olarak indir" disabled>PNG</button>
         </div>
         <div class="group">
             <button id="add" type="button" disabled>Şekil ekle</button>
@@ -79,6 +81,7 @@
     </main>
     <script src="wasm/harita_core.js"></script>
     <script src="render.js"></script>
+    <script src="export.js"></script>
     <script src="app.js"></script>
 </body>
 </html>
