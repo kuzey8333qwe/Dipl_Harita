@@ -33,6 +33,14 @@ const fileInput = document.getElementById('file');
 const exportSvgButton = document.getElementById('export-svg');
 const exportPngButton = document.getElementById('export-png');
 
+const suggestButton = document.getElementById('suggest');
+const suggestCount = document.getElementById('suggest-count');
+const suggestPanel = document.getElementById('suggestions');
+const suggestList = document.getElementById('suggestions-list');
+const suggestEmpty = document.getElementById('suggestions-empty');
+
+const SUGGEST_DELAY_MS = 300; // düzenleme duraklayınca hesaplanır (sürüklerken her karede değil)
+
 const addImageButton = document.getElementById('add-image');
 const imageInput = document.getElementById('image-input');
 
@@ -66,6 +74,10 @@ function start(core) {
     let editing = 0; // yazısı düzenlenen şeklin kimliği
     let lastTap = null; // çift tıklama/dokunma için önceki tıklama
     let shownSelection = 0; // tür kutusu en son hangi seçime göre ayarlandı
+    let suggestions = []; // çekirdeğin son önerileri
+    let hints = new Set(); // seçili önerinin anıdığı şekiller (turuncu çerçeve)
+    let activeSuggestion = ''; // seçili önerinin anahtarı (tür + şekiller)
+    let suggestTimer = 0;
 
     // --- Dosya: kaydet / aç ---
     // "Kaydedilmemiş değişiklik var mı" sorusu, son kaydedilen/açılan dosya metniyle şimdikini
@@ -341,6 +353,7 @@ function start(core) {
             selected,
             source,
             preview,
+            hints,
             pictures: picturesById(),
             broken: brokenPictures,
             onImageError: (sha) => {
@@ -354,6 +367,76 @@ function start(core) {
         const hint = mode === 'arrow' ? 'Ok: bir şekilden diğerine sürükle (ya da ikisine sırayla tıkla)' : '';
         statusLine.textContent =
             message ?? [`${state.shapes.length} şekil, ${state.arrows.length} ok`, hint].filter(Boolean).join(' · ');
+        scheduleSuggestions();
+    }
+
+    // --- Düzen önerileri: çekirdek hesaplar (kural tabanlı), burada yalnız gösterilir ---
+    const suggestionKey = (s) => `${s.kind}:${s.shapes.join(',')}`;
+
+    function scheduleSuggestions() {
+        clearTimeout(suggestTimer);
+        suggestTimer = setTimeout(refreshSuggestions, SUGGEST_DELAY_MS);
+    }
+
+    function refreshSuggestions() {
+        clearTimeout(suggestTimer);
+        suggestions = JSON.parse(core.ccall('hr_suggestions_json', 'string', [], [])).suggestions;
+        suggestCount.textContent = String(suggestions.length);
+        suggestCount.classList.toggle('has-items', suggestions.length > 0);
+        suggestButton.setAttribute('aria-label', `Öneriler, ${suggestions.length} öneri`);
+        const stale = activeSuggestion && !suggestions.some((s) => suggestionKey(s) === activeSuggestion);
+        if (stale) {
+            activeSuggestion = ''; // öneri artık geçerli değil (düzeltildi): vurgu kalkar
+            hints = new Set();
+        }
+        const items = suggestions.map((s) => {
+            const item = document.createElement('li');
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = s.text; // metin olarak: HTML yorumlanmaz
+            button.setAttribute('aria-current', String(suggestionKey(s) === activeSuggestion));
+            button.addEventListener('click', () => showSuggestion(s));
+            item.append(button);
+            return item;
+        });
+        suggestList.replaceChildren(...items);
+        suggestEmpty.hidden = suggestions.length > 0;
+        if (stale) render(); // vurguyu kaldır (liste yukarıda zaten yenilendi)
+    }
+
+    // Öneriyi gösterir: anılan şekilleri vurgular, ilkini seçer ve görünür alanın ortasına getirir.
+    function showSuggestion(suggestion) {
+        closeEditor(true);
+        activeSuggestion = suggestionKey(suggestion);
+        hints = new Set(suggestion.shapes);
+        const shapes = state.shapes.filter((s) => hints.has(s.id));
+        if (shapes.length) {
+            selected = shapes[0].id;
+            const x0 = Math.min(...shapes.map((s) => s.x));
+            const x1 = Math.max(...shapes.map((s) => s.x + s.w));
+            const y0 = Math.min(...shapes.map((s) => s.y));
+            const y1 = Math.max(...shapes.map((s) => s.y + s.h));
+            const box = canvas.getBoundingClientRect();
+            const free = Math.max(120, box.width - (suggestPanel.hidden ? 0 : suggestPanel.offsetWidth + 16)); // panelin açıkta bıraktığı alan
+            view.scale = clampScale(Math.min(view.scale, (free - 80) / (x1 - x0), (box.height - 80) / (y1 - y0)));
+            view.x = free / 2 - ((x0 + x1) / 2) * view.scale;
+            view.y = box.height / 2 - ((y0 + y1) / 2) * view.scale;
+            applyView();
+        }
+        render();
+        refreshSuggestions();
+    }
+
+    function toggleSuggestions() {
+        suggestPanel.hidden = !suggestPanel.hidden;
+        suggestButton.setAttribute('aria-expanded', String(!suggestPanel.hidden));
+        if (suggestPanel.hidden) {
+            activeSuggestion = '';
+            hints = new Set();
+            render();
+        } else {
+            refreshSuggestions();
+        }
     }
 
     function updateButtons() {
@@ -747,6 +830,7 @@ function start(core) {
     zoomInButton.addEventListener('click', () => zoomCenter(ZOOM_STEP));
     zoomOutButton.addEventListener('click', () => zoomCenter(1 / ZOOM_STEP));
     fitButton.addEventListener('click', fitView);
+    suggestButton.addEventListener('click', toggleSuggestions);
     for (const button of fillButtons) {
         button.addEventListener('click', () => paint('hr_set_fill', button.dataset.fill));
     }
@@ -763,11 +847,12 @@ function start(core) {
     addButton.addEventListener('click', addShape);
     selectButton.addEventListener('click', () => setMode('select'));
     arrowButton.addEventListener('click', () => setMode('arrow'));
-    for (const button of [addButton, selectButton, arrowButton, zoomInButton, zoomOutButton, fitButton, openButton, saveButton, addImageButton, exportSvgButton, exportPngButton]) {
+    for (const button of [addButton, selectButton, arrowButton, zoomInButton, zoomOutButton, fitButton, openButton, saveButton, addImageButton, exportSvgButton, exportPngButton, suggestButton]) {
         button.disabled = false;
     }
     applyView();
     setMode('select');
+    refreshSuggestions();
 }
 
 if (typeof createHarita === 'function') {
