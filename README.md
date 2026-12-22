@@ -1,10 +1,10 @@
-# Dipl_Harita
+﻿# Dipl_Harita
 
 Özgür bir zihin haritası uygulaması: şekil koy, içine yazı yaz, şekilleri okla bağla. Web, PC ve telefonda aynı kodla çalışır.
 
-**Durum:** adım 5/7 tamam: yazılı şekil, boş şekil ve aralarında ok; renk, tür, silme, geri al/yinele, kaydırma ve yakınlaştırma; **kaydet/aç** (sürümlü JSON, bozuk ve kötü niyetli dosyaya dayanıklı). Sırada: resim ekleme (adım 6), sonra cila. Plan: [PLAN.md](PLAN.md), kararlar: [DECISIONS.md](DECISIONS.md).
+**Durum:** adım 6/7 tamam, cila sürüyor: yazılı şekil, boş şekil ve aralarında ok; renk, tür, silme, geri al/yinele, kaydırma ve yakınlaştırma; **kaydet/aç** (sürümlü JSON, bozuk ve kötü niyetli dosyaya dayanıklı); **resim ekleme** (PNG/JPEG/WebP, ayrı dosyalar); **SVG/PNG dışa aktarma**. Sırada: çevrimdışı kurulum (PWA), canlı demo. Plan: [PLAN.md](PLAN.md), kararlar: [DECISIONS.md](DECISIONS.md).
 
-**Kullanım:** *Şekil ekle*; şekle çift tıkla (ya da Enter) yazı; *Ok* aracıyla (O) bir şekilden diğerine sürükle ya da iki şekle sırayla tıkla; boşluğu sürükle = kaydır, teker = yakınlaştır, F = hepsini göster; Delete = sil, Ctrl+Z / Ctrl+Y = geri al / yinele; Esc = vazgeç.
+**Kullanım:** *Şekil ekle*; şekle çift tıkla (ya da Enter) yazı; *Ok* aracıyla (O) bir şekilden diğerine sürükle ya da iki şekle sırayla tıkla; boşluğu sürükle = kaydır, teker = yakınlaştır, F = hepsini göster; Delete = sil, Ctrl+Z / Ctrl+Y = geri al / yinele; Esc = vazgeç. *Resim* düğmesi (ya da resmi pencereye sürükle) şekle resim koyar.
 
 ## Nasıl yapılıyor
 - **Çekirdek (C++17):** şekiller, oklar, geri al/yinele, dosya biçimi, ileride öneri motoru.
@@ -33,7 +33,17 @@ Geçersiz değer (NaN, sınır dışı, çok uzun metin) reddedilir ve belge old
 
 ## Kaydet ve aç
 
-Araç çubuğunda **Kaydet** (Ctrl+S) `harita.json` indirir, **Aç** (Ctrl+O) bir dosya seçtirir; dosyayı pencereye sürükleyip bırakmak da açar. Biçim okunabilir bir JSON'dur (`format`, `version`, `nextId`, `shapes`, `arrows`), her kayıtta aynı belge aynı baytları verir. Bozuk, çok büyük, daha yeni sürümden ya da kasıtlı bozulmuş bir dosya Türkçe bir hata metniyle reddedilir ve harita olduğu gibi kalır. Kaydedilmemiş değişiklik varken sayfayı kapatmak ya da üstüne dosya açmak önce sorar.
+Araç çubuğunda **Kaydet** (Ctrl+S) `harita.json` indirir, **Aç** (Ctrl+O) bir dosya seçtirir; dosyayı pencereye sürükleyip bırakmak da açar. Biçim okunabilir bir JSON'dur (`format`, `version`, `nextId`, `images`, `shapes`, `arrows`), her kayıtta aynı belge aynı baytları verir. Bozuk, çok büyük, daha yeni sürümden ya da kasıtlı bozulmuş bir dosya Türkçe bir hata metniyle reddedilir ve harita olduğu gibi kalır. Kaydedilmemiş değişiklik varken sayfayı kapatmak ya da üstüne dosya açmak önce sorar.
+
+## Resimler
+
+**Resim** düğmesi PNG, JPEG ya da WebP seçtirir (en çok 8 MB, 25 megapiksel); seçili şekil varsa tek resim onun içine girer, yoksa her resim yeni bir şekil olur. Resmi pencereye sürüklemek de olur (bir şeklin üstüne bırakılırsa o şekle). SVG kabul edilmez (içinde betik taşıyabilir); tür dosya adından değil **baytlardan** anlaşılır.
+
+Resimler haritanın içine gömülmez: **Kaydet** `harita.json` ile birlikte her resim için `resim-<sha256>.png/jpg/webp` indirir ve harita resmi içeriğinin SHA-256 özetiyle anar. **Aç**ta `.json` ile resim dosyalarını birlikte seç (dosya adı önemsiz, içerik özetle eşleşir). Resim dosyası elde yoksa harita yine açılır ve şekilde "Resim dosyası yok" yazar; dosyayı sonradan haritayla birlikte açınca yerine oturur. Sürüm 1 (resimsiz) dosyalar okunmaya devam eder.
+
+## Dışa aktarma
+
+**SVG** ve **PNG** düğmeleri haritayı bir görüntü olarak indirir (paylaşmak için; haritayı yeniden açmak için **Kaydet** kullanılır). SVG tek dosyadır (resimler gömülür), her boyda keskindir; PNG 2 kat çözünürlüktedir. Haritadaki yazı kod olarak çalışamaz: her değer kaçışlanır, `<image>` yalnız PNG/JPEG/WebP data adresi alır.
 
 ## Tarayıcıda çalıştırma
 
@@ -44,7 +54,7 @@ powershell -ExecutionPolicy Bypass -File build_wasm.ps1
 python -m http.server 8000 --bind 127.0.0.1 --directory web
 ```
 
-Sonra `http://127.0.0.1:8000`. Sayfa dosyadan (`file://`) açılınca çalışmaz. WASM testi: `node tests/wasm_test.js`.
+Sonra `http://127.0.0.1:8000`. Sayfa dosyadan (`file://`) açılınca çalışmaz. WASM testi: `node tests/wasm_test.js`, dışa aktarma testi: `node tests/export_test.js`.
 
 ## Derleme ve test (Windows, Visual Studio 2026)
 
@@ -54,4 +64,4 @@ cmake --build build --config Debug
 ctest --test-dir build -C Debug --output-on-failure
 ```
 
-162 test (+ `node tests/wasm_test.js`); rastgele işlem dizileri, rastgele bozulmuş dosyalar, bilerek bozulmuş kodu yakalama denemeleri ve her kararın gerekçesi [DECISIONS.md](DECISIONS.md)'de.
+226 test (+ `node tests/wasm_test.js` ve `node tests/export_test.js`); rastgele işlem dizileri, rastgele bozulmuş dosyalar, bilerek bozulmuş kodu yakalama denemeleri ve her kararın gerekçesi [DECISIONS.md](DECISIONS.md)'de.
