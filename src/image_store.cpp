@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <utility>
 
+#include "sha256.hpp"
+
 namespace harita {
 
 std::optional<ImageId> ImageStore::add(std::string bytes, std::string* error) {
@@ -14,14 +16,24 @@ std::optional<ImageId> ImageStore::add(std::string bytes, std::string* error) {
     const auto info = inspect_image(bytes, error);
     if (!info) return std::nullopt;
 
+    std::string digest = sha256_hex(bytes);
+    if (const ImageId existing = find_by_hash(digest); existing != kNoImage) return existing;  // aynı içerik
+
     if (count() >= kMaxImages) return fail("Çok fazla resim var (en çok 200).");
     if (bytes.size() > kMaxTotalImageBytes - total_bytes_) return fail("Resimlerin toplam boyutu çok büyük (en çok 32 MB).");
     if (next_id_ > kMaxImageId) return fail("Resim numaraları tükendi.");
 
     const ImageId id = next_id_++;
     total_bytes_ += bytes.size();
-    images_.emplace(id, StoredImage{std::move(bytes), *info});
+    images_.emplace(id, StoredImage{std::move(bytes), *info, std::move(digest)});
     return id;
+}
+
+ImageId ImageStore::find_by_hash(const std::string& sha256) const {
+    for (const auto& [id, image] : images_) {
+        if (image.sha256 == sha256) return id;
+    }
+    return kNoImage;
 }
 
 const StoredImage* ImageStore::find(ImageId id) const {

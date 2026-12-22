@@ -39,6 +39,16 @@ int hr_redo();
 // Haritanın çizilecek hali (JSON). Dönen metin bir sonraki çağrıya kadar geçerlidir.
 const char* hr_state_json();
 
+// --- Resimler (belgeden ayrı depo; şekil yalnız numara taşır) ---
+// Ekleme: p = hr_buffer(n); JS n baytı p'ye yazar; id = hr_add_image(n). Başarısızsa 0 (neden hr_last_error).
+// Aynı içerik tekrar eklenirse eski numara döner. Yalnız PNG/JPEG/WebP; sınırlar image.hpp'de.
+int hr_add_image(int length);
+// Şekle resim bağlar (image 0 = kaldır). fit=1: şekil resmin en-boy oranına getirilir. Tek geri al adımı.
+int hr_set_image(int id, int image, int fit);
+// Resmin baytları: boyut ve işaretçi (JS hemen kopyalamalı: HEAPU8.slice(p, p + n)).
+int hr_image_size(int image);
+const char* hr_image_data(int image);
+
 // --- Kaydet / aç ---
 // Dosya metni (UTF-8 JSON, biçim: serialize.hpp). Dönen metin bir sonraki çağrıya kadar geçerlidir.
 const char* hr_save_json();

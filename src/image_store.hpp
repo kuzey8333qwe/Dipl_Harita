@@ -11,8 +11,9 @@
 namespace harita {
 
 struct StoredImage {
-    std::string bytes;  // dosyanın aynen kendisi (PNG/JPEG/WebP)
+    std::string bytes;   // dosyanın aynen kendisi (PNG/JPEG/WebP)
     ImageInfo info;
+    std::string sha256;  // bytes'ın özeti (64 küçük harfli onaltılık); dosya adı ve kayıttaki anılış bununla
 };
 
 // Resimlerin yeri: belgeden AYRI. Belge ve geri al geçmişi yalnız ImageId numarası taşır; baytlar
@@ -23,9 +24,13 @@ struct StoredImage {
 class ImageStore {
 public:
     // Baytları denetler (inspect_image) ve sınırlara bakar: adet, toplam bayt. Başarılıysa numarasını döner.
+    // AYNI içerik (aynı özet) ikinci kez eklenirse yeni kopya açılmaz, mevcut numara döner: aynı resmi
+    // on şekle koymak on kopya değil bir kopya tutar (ve kayıtta tek dosya olur).
     std::optional<ImageId> add(std::string bytes, std::string* error = nullptr);
 
     const StoredImage* find(ImageId id) const;
+    // Özetle arar (kayıt dosyasından okurken resim dosyasını anılışına bağlamak için). Yoksa kNoImage.
+    ImageId find_by_hash(const std::string& sha256) const;
     bool contains(ImageId id) const { return find(id) != nullptr; }
 
     // Resmi siler (yer açar); numarası bir daha verilmez. Yoksa false.

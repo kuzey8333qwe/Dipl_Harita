@@ -8,7 +8,10 @@
 #include <string_view>
 #include <vector>
 
+#include <algorithm>
+
 #include "editor.hpp"
+#include "image_store.hpp"
 #include "serialize.hpp"
 
 #ifdef __EMSCRIPTEN__
@@ -22,6 +25,12 @@ namespace {
 
 harita::Editor& editor() {
     static harita::Editor instance;
+    return instance;
+}
+
+// Resim baytları belgeden ve geri al geçmişinden AYRI durur (şekil yalnız numara taşır).
+harita::ImageStore& images() {
+    static harita::ImageStore instance;
     return instance;
 }
 
@@ -63,7 +72,10 @@ harita::Color color_from(int rgb) {
 
 extern "C" {
 
-HR_EXPORT void hr_reset() { editor() = harita::Editor{}; }
+HR_EXPORT void hr_reset() {
+    editor() = harita::Editor{};
+    images() = harita::ImageStore{};
+}
 
 HR_EXPORT int hr_add_shape(int kind, double x, double y, double w, double h) {
     if (!valid_kind(kind)) return 0;  // geçersiz sayıyı enum'a çevirme
@@ -93,6 +105,78 @@ HR_EXPORT int hr_set_fill(int id, int rgb) {
 
 HR_EXPORT int hr_set_stroke(int id, int rgb) {
     return valid_rgb(rgb) && editor().set_stroke(id, color_from(rgb));
+}
+
+// Resim ekleme iki adımdır (hr_buffer ile aynı ara bellek, bkz. bridge.hpp):
+//   p = hr_buffer(n); JS n baytı p'ye yazar; id = hr_add_image(n)
+// Başarılıysa resmin numarası, değilse 0 (neden hr_last_error'da). Aynı içerik tekrar eklenirse
+// eski numara döner. Resim eklemek belgeyi ve geri al geçmişini DEĞİŞTİRMEZ.
+HR_EXPORT int hr_add_image(int length) {
+    std::vector<char>& buffer = load_buffer();
+    const auto release = [&] { std::vector<char>().swap(buffer); };
+
+    if (length < 0 || static_cast<std::size_t>(length) + 1 > buffer.size()) {
+        last_error() = "Resim okunamadı: ara bellek hazır değil.";
+        release();
+        return 0;
+    }
+    std::string error;
+    const auto id = images().add(std::string(buffer.data(), static_cast<std::size_t>(length)), &error);
+    release();
+    if (!id) {
+        last_error() = error;
+        return 0;
+    }
+    last_error().clear();
+    return *id;
+}
+
+// Şekle resim bağlar (image = 0: resmi kaldır). Resim depoda yoksa reddedilir. fit = 1 ise şekil resmin
+// en-boy oranına getirilir (genişlik korunur, yükseklik oranla; sınırlara sığmazsa genişlik de ayarlanır).
+// Bağlama ve boyut TEK geri al adımıdır.
+HR_EXPORT int hr_set_image(int id, int image, int fit) {
+    if (image != harita::kNoImage && !images().contains(image)) return 0;
+    const harita::Shape* shape = editor().doc().find(id);
+    if (shape == nullptr) return 0;
+
+    const double old_w = shape->w;  // işaretçiyi sonradan kullanma: belge değişince geçersiz olabilir
+    const double old_h = shape->h;
+    double w = old_w;
+    double h = old_h;
+    if (fit != 0 && image != harita::kNoImage) {
+        const harita::ImageInfo& info = images().find(image)->info;
+        const double ratio = static_cast<double>(info.height) / static_cast<double>(info.width);
+        h = w * ratio;
+        if (h > harita::kMaxSize) {  // çok uzun resim: yüksekliğe göre
+            h = harita::kMaxSize;
+            w = h / ratio;
+        }
+        if (h < harita::kMinSize) {  // çok yatık resim
+            h = harita::kMinSize;
+            w = h / ratio;
+        }
+        w = std::clamp(w, harita::kMinSize, harita::kMaxSize);
+    }
+
+    if (!editor().begin_gesture()) return 0;  // başka bir hareket sürerken bağlanmaz
+    const bool ok = editor().set_image(id, image) && (w == old_w && h == old_h ? true : editor().resize(id, w, h));
+    if (!ok) {
+        editor().cancel_gesture();
+        return 0;
+    }
+    editor().end_gesture();
+    return 1;
+}
+
+HR_EXPORT int hr_image_size(int image) {
+    const harita::StoredImage* found = images().find(image);
+    return found == nullptr ? 0 : static_cast<int>(found->bytes.size());
+}
+// Dönen işaretçi resim silinene ya da depo değişene kadar geçerli; JS hemen kopyalamalı (bellek büyürse
+// HEAPU8 görünümü de yenilenir, bkz. karar 25).
+HR_EXPORT const char* hr_image_data(int image) {
+    const harita::StoredImage* found = images().find(image);
+    return found == nullptr ? nullptr : found->bytes.data();
 }
 
 HR_EXPORT int hr_move_to(int id, double x, double y) { return editor().move_to(id, x, y); }
@@ -143,6 +227,7 @@ HR_EXPORT int hr_load_buffer(int length) {
         return 0;
     }
     editor() = harita::Editor(std::move(*doc));
+    images() = harita::ImageStore{};  // dosya (şimdilik) resim taşımıyor: eski haritanın resimleri kalmasın
     last_error().clear();
     return 1;
 }
@@ -170,7 +255,7 @@ HR_EXPORT const char* hr_state_json() {
         }
         out << ",\"stroke\":";
         write_color(out, shape.stroke);
-        out << '}';
+        out << ",\"image\":" << shape.image << '}';
         separator = ",";
     }
 
@@ -187,6 +272,14 @@ HR_EXPORT const char* hr_state_json() {
             out << "null";
         }
         out << '}';
+        separator = ",";
+    }
+    // Depodaki resimler: baytlar JSON'a girmez (hr_image_data ile alınır), yalnız bilgi.
+    out << "],\"images\":[";
+    separator = "";
+    for (const auto& [id, image] : images().all()) {
+        out << separator << "{\"id\":" << id << ",\"w\":" << image.info.width << ",\"h\":" << image.info.height
+            << ",\"mime\":\"" << harita::image_mime(image.info.format) << "\",\"sha\":\"" << image.sha256 << "\"}";
         separator = ",";
     }
     out << "],\"canUndo\":" << (editor().can_undo() ? "true" : "false")

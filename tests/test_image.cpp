@@ -295,20 +295,43 @@ TEST(store_never_reuses_numbers) {
 
 TEST(store_enforces_count_and_total_limits) {
     ImageStore store;
-    const std::string small = png(1, 1);
-    for (int i = 0; i < kMaxImages; ++i) CHECK(store.add(small).has_value());
+    // Her resim farklı olmalı (aynı içerik tek kopya sayılır): genişlik değişir
+    for (int i = 0; i < kMaxImages; ++i) CHECK(store.add(png(static_cast<std::uint32_t>(i + 1), 1)).has_value());
     std::string error;
-    CHECK(!store.add(small, &error).has_value());
+    CHECK(!store.add(png(500, 1), &error).has_value());
     CHECK(contains(error, "Çok fazla"));
     CHECK_EQ(kMaxImages, store.count());
+    CHECK(store.add(png(1, 1)).has_value());  // dolu depoda bile mevcut içerik yine döner (yeni yer gerekmez)
 
     // Toplam bayt sınırı: 5 MB'lık resimler (başlığı geçerli, ardı dolgu)
     ImageStore big;
-    const std::string five_mb = png(10, 10) + std::string(5u * 1024 * 1024, '\0');
     int accepted = 0;
-    for (int i = 0; i < 8; ++i) accepted += big.add(five_mb).has_value() ? 1 : 0;
+    for (int i = 0; i < 8; ++i) {
+        const std::string five_mb = png(static_cast<std::uint32_t>(10 + i), 10) + std::string(5u * 1024 * 1024, '\0');
+        std::string why;
+        if (big.add(five_mb, &why).has_value()) ++accepted;
+        else CHECK(contains(why, "toplam"));
+    }
     CHECK_EQ(6, accepted);  // 6 x 5 MB = 30 MB sığar, 7.si 32 MB'ı aşar
     CHECK(big.total_bytes() <= kMaxTotalImageBytes);
+}
+
+TEST(store_dedups_identical_content) {
+    ImageStore store;
+    const std::string file = png(10, 10);
+    const ImageId first = *store.add(file);
+    const ImageId again = *store.add(file);
+    CHECK_EQ(first, again);
+    CHECK_EQ(1, store.count());
+    CHECK_EQ(file.size(), store.total_bytes());
+    CHECK_EQ(first + 1, *store.add(png(10, 11)));  // farklı içerik yeni numara
+
+    // Özetle bulma
+    const std::string& digest = store.find(first)->sha256;
+    CHECK_EQ(64u, digest.size());
+    CHECK_EQ(first, store.find_by_hash(digest));
+    CHECK_EQ(kNoImage, store.find_by_hash(std::string(64, '0')));
+    CHECK_EQ(kNoImage, store.find_by_hash(""));
 }
 
 TEST(store_keep_only_drops_the_rest_and_frees_space) {

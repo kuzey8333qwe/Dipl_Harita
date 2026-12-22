@@ -1,4 +1,4 @@
-#include <cstring>
+﻿#include <cstring>
 #include <string>
 
 #include "bridge.hpp"
@@ -14,7 +14,7 @@ int load(const std::string& text) {
     return hr_load_buffer(static_cast<int>(text.size()));
 }
 
-const char* const kEmpty = "{\"shapes\":[],\"arrows\":[],\"canUndo\":false,\"canRedo\":false}";
+const char* const kEmpty = "{\"shapes\":[],\"arrows\":[],\"images\":[],\"canUndo\":false,\"canRedo\":false}";
 std::string state() { return hr_state_json(); }
 bool contains(const std::string& text, const std::string& part) {
     return text.find(part) != std::string::npos;
@@ -31,8 +31,8 @@ TEST(bridge_add_shape_appears_in_state) {
     CHECK_EQ(1, hr_add_shape(1, 10, 20.5, 160, 80));
     CHECK(state() ==
           "{\"shapes\":[{\"id\":1,\"kind\":1,\"x\":10,\"y\":20.5,\"w\":160,\"h\":80,"
-          "\"text\":\"\",\"fill\":null,\"stroke\":\"#333333\"}],"
-          "\"arrows\":[],\"canUndo\":true,\"canRedo\":false}");
+          "\"text\":\"\",\"fill\":null,\"stroke\":\"#333333\",\"image\":0}],"
+          "\"arrows\":[],\"images\":[],\"canUndo\":true,\"canRedo\":false}");
 }
 
 TEST(bridge_rejects_bad_kind_and_geometry) {
@@ -257,4 +257,140 @@ TEST(bridge_load_rejects_embedded_nul) {
     file.insert(file.size() / 2, 1, '\0');
     CHECK_EQ(0, load(file));
     CHECK_EQ(0, load(std::string(hr_save_json()) + std::string(1, '\0')));  // sondaki NUL de fazlalık
+}
+
+
+// --- Resimler ---
+
+namespace {
+// Başlığı geçerli, piksel verisi olmayan küçük PNG (denetçi yalnız başlığa bakar)
+std::string tiny_png(int w, int h) {
+    const auto be32 = [](unsigned v) {
+        std::string s;
+        for (int shift = 24; shift >= 0; shift -= 8) s += static_cast<char>((v >> shift) & 0xFF);
+        return s;
+    };
+    return std::string("\x89PNG\r\n\x1A\n", 8) + be32(13) + "IHDR" + be32(static_cast<unsigned>(w)) +
+           be32(static_cast<unsigned>(h)) + std::string("\x08\x06\x00\x00\x00", 5) + be32(0) + "IEND";
+}
+int add_image(const std::string& bytes) {
+    char* buffer = hr_buffer(static_cast<int>(bytes.size()));
+    if (buffer == nullptr) return -1;
+    std::memcpy(buffer, bytes.data(), bytes.size());
+    return hr_add_image(static_cast<int>(bytes.size()));
+}
+}  // namespace
+
+TEST(bridge_add_image_and_state) {
+    hr_reset();
+    const int image = add_image(tiny_png(200, 100));
+    CHECK_EQ(1, image);
+    CHECK(contains(state(), "\"images\":[{\"id\":1,\"w\":200,\"h\":100,\"mime\":\"image/png\",\"sha\":\""));
+    CHECK(contains(state(), "\"canUndo\":false"));  // resim eklemek geri al noktası bırakmaz
+    CHECK_EQ(static_cast<int>(tiny_png(200, 100).size()), hr_image_size(image));
+    CHECK(hr_image_data(image) != nullptr);
+    CHECK(std::memcmp(hr_image_data(image), tiny_png(200, 100).data(), tiny_png(200, 100).size()) == 0);
+    CHECK_EQ(0, hr_image_size(99));
+    CHECK(hr_image_data(99) == nullptr);
+}
+
+TEST(bridge_same_image_twice_gives_the_same_number) {
+    hr_reset();
+    CHECK_EQ(1, add_image(tiny_png(10, 10)));
+    CHECK_EQ(1, add_image(tiny_png(10, 10)));
+    CHECK_EQ(2, add_image(tiny_png(10, 11)));
+}
+
+TEST(bridge_rejects_bad_images_with_a_message) {
+    hr_reset();
+    CHECK_EQ(0, add_image("<svg onload=alert(1)>"));
+    CHECK(std::string(hr_last_error()).find("Desteklenmeyen") != std::string::npos);
+    CHECK_EQ(0, add_image(tiny_png(0, 5)));
+    CHECK_EQ(0, add_image(""));
+    CHECK_EQ(0, hr_add_image(5));  // ara bellek hazır değil (yük boşaltıldı)
+    CHECK(!contains(state(), "\"images\":[{"));
+}
+
+TEST(bridge_set_image_fits_the_shape_in_one_undo_step) {
+    hr_reset();
+    const int shape = hr_add_shape(0, 10, 20, 160, 80);
+    const int image = add_image(tiny_png(400, 100));  // oran 1:4
+    CHECK_EQ(1, hr_set_image(shape, image, 1));
+    CHECK(contains(state(), "\"w\":160,\"h\":40"));   // genişlik korundu, yükseklik orana göre
+    CHECK(contains(state(), "\"image\":1"));
+
+    CHECK_EQ(1, hr_undo());                            // tek adımda hem resim hem boyut geri gelir
+    CHECK(contains(state(), "\"w\":160,\"h\":80"));
+    CHECK(contains(state(), "\"image\":0"));
+    CHECK_EQ(1, hr_redo());
+    CHECK(contains(state(), "\"image\":1"));
+}
+
+TEST(bridge_set_image_without_fit_keeps_the_size) {
+    hr_reset();
+    const int shape = hr_add_shape(0, 0, 0, 160, 80);
+    const int image = add_image(tiny_png(400, 100));
+    CHECK_EQ(1, hr_set_image(shape, image, 0));
+    CHECK(contains(state(), "\"w\":160,\"h\":80"));
+    CHECK_EQ(1, hr_set_image(shape, 0, 1));            // kaldırmak boyutu değiştirmez
+    CHECK(contains(state(), "\"image\":0"));
+    CHECK(contains(state(), "\"w\":160,\"h\":80"));
+}
+
+TEST(bridge_set_image_fit_respects_size_limits) {
+    hr_reset();
+    const int shape = hr_add_shape(0, 0, 0, 160, 80);
+    const int very_tall = add_image(tiny_png(1, 10000));  // oran 1:10000 → 160x1.6M olurdu
+    CHECK_EQ(1, hr_set_image(shape, very_tall, 1));
+    CHECK(contains(state(), "\"h\":100000"));             // yükseklik tavanda, genişlik oranla küçüldü
+    const int very_wide = add_image(tiny_png(10000, 1));
+    CHECK_EQ(1, hr_set_image(shape, very_wide, 1));
+    CHECK(contains(state(), "\"h\":1"));
+    CHECK(contains(state(), "\"w\":10000"));
+}
+
+TEST(bridge_set_image_rejects_unknown_image_or_shape) {
+    hr_reset();
+    const int shape = hr_add_shape(0, 0, 0, 160, 80);
+    const std::string before = state();
+    CHECK_EQ(0, hr_set_image(shape, 5, 1));       // depoda olmayan resim
+    CHECK_EQ(0, hr_set_image(shape, -1, 0));
+    const int image = add_image(tiny_png(10, 10));
+    CHECK_EQ(0, hr_set_image(999, image, 1));     // olmayan şekil
+    CHECK_EQ(0, hr_set_image(0, image, 1));
+    CHECK(state().substr(0, state().find("\"images\"")) == before.substr(0, before.find("\"images\"")));
+    CHECK(contains(state(), "\"canUndo\":true"));  // yalnız şeklin eklenmesi
+    CHECK_EQ(1, hr_undo());
+    CHECK_EQ(0, hr_undo());                        // başarısız denemeler geri al adımı bırakmadı
+}
+
+TEST(bridge_set_image_is_refused_during_a_gesture) {
+    hr_reset();
+    const int shape = hr_add_shape(0, 0, 0, 160, 80);
+    const int image = add_image(tiny_png(10, 10));
+    CHECK_EQ(1, hr_begin_gesture());
+    CHECK_EQ(0, hr_set_image(shape, image, 1));
+    CHECK_EQ(1, hr_cancel_gesture());
+    CHECK_EQ(1, hr_set_image(shape, image, 1));
+}
+
+TEST(bridge_reset_clears_images) {
+    hr_reset();
+    add_image(tiny_png(10, 10));
+    hr_reset();
+    CHECK(state() == kEmpty);
+    CHECK_EQ(1, add_image(tiny_png(20, 20)));  // numaralama yeniden 1'den
+}
+
+TEST(bridge_successful_load_drops_the_old_maps_images) {
+    hr_reset();
+    hr_add_shape(0, 0, 0, 10, 10);
+    const std::string saved = hr_save_json();
+    add_image(tiny_png(10, 10));
+    CHECK_EQ(1, load(saved));
+    CHECK(!contains(state(), "\"images\":[{"));
+    // Başarısız yükleme ise resimlere dokunmaz
+    add_image(tiny_png(10, 10));
+    CHECK_EQ(0, load("bozuk"));
+    CHECK(contains(state(), "\"images\":[{"));
 }

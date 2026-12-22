@@ -1,4 +1,4 @@
-// Derlenmiş WebAssembly modülünü Node ile sınar: önce build_wasm.ps1, sonra
+﻿// Derlenmiş WebAssembly modülünü Node ile sınar: önce build_wasm.ps1, sonra
 //   node tests/wasm_test.js
 'use strict';
 const assert = require('node:assert/strict');
@@ -10,7 +10,7 @@ createHarita().then((core) => {
     const add = (kind, x, y) =>
         call('hr_add_shape', 'number', Array(5).fill('number'), [kind, x, y, 160, 80]);
 
-    const empty = { shapes: [], arrows: [], canUndo: false, canRedo: false };
+    const empty = { shapes: [], arrows: [], images: [], canUndo: false, canRedo: false };
     const num = (name, ...args) => call(name, 'number', args.map(() => 'number'), args);
     assert.deepEqual(state(), empty);
 
@@ -88,11 +88,38 @@ createHarita().then((core) => {
     assert.equal(load(large), 1);
     assert.equal(save(), large);
 
+    // --- Resimler: gerçek 1x1 PNG, bellek köprüsüyle ---
+    call('hr_reset', null);
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+    const addImage = (bytes) => {
+        const pointer = num('hr_buffer', bytes.length);
+        assert.ok(pointer > 0);
+        core.HEAPU8.set(bytes, pointer);
+        return num('hr_add_image', bytes.length);
+    };
+    const imageId = addImage(png);
+    assert.equal(imageId, 1);
+    assert.equal(addImage(png), 1); // aynı içerik, aynı numara
+    assert.equal(num('hr_image_size', imageId), png.length);
+    const dataPointer = call('hr_image_data', 'number', ['number'], [imageId]);
+    assert.deepEqual(Buffer.from(core.HEAPU8.slice(dataPointer, dataPointer + png.length)), png);
+    assert.equal(state().images.length, 1);
+    assert.equal(state().images[0].mime, 'image/png');
+    assert.equal(state().images[0].sha.length, 64);
+    const withImage = num('hr_add_shape', 0, 0, 0, 200, 100);
+    assert.equal(num('hr_set_image', withImage, imageId, 1), 1);
+    assert.equal(state().shapes[0].image, imageId);
+    assert.equal(state().shapes[0].h, 200); // 1:1 resme uydu
+    assert.equal(addImage(encoder.encode('<svg onload="alert(1)"></svg>')), 0);
+    assert.match(lastError(), /Desteklenmeyen/);
+    assert.equal(state().images.length, 1);
+
     // Kötü niyetli büyük dosyalar: reddedilir, çökmez, yığın taşmaz
     assert.equal(load('['.repeat(20 * 1024 * 1024)), 0);
     assert.match(lastError(), /iç içelik|çok/);
     assert.equal(num('hr_buffer', 40 * 1024 * 1024), 0); // 32 MB sınırının üstü: ara bellek verilmez
-    assert.equal(state().shapes.length, 3000); // hepsine rağmen harita sağlam
+    assert.equal(state().shapes.length, 1); // hepsine rağmen harita ve resim sağlam
+    assert.equal(state().images.length, 1);
 
     call('hr_reset', null);
     assert.deepEqual(state(), empty);
@@ -101,3 +128,4 @@ createHarita().then((core) => {
     console.error(error);
     process.exit(1);
 });
+
