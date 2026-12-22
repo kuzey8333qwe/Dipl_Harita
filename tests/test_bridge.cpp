@@ -264,14 +264,15 @@ TEST(bridge_load_rejects_embedded_nul) {
 
 namespace {
 // Başlığı geçerli, piksel verisi olmayan küçük PNG (denetçi yalnız başlığa bakar)
-std::string tiny_png(int w, int h) {
+std::string tiny_png(int w, int h, char marker = 0) {  // marker: aynı boyutta farklı içerik (farklı özet)
     const auto be32 = [](unsigned v) {
         std::string s;
         for (int shift = 24; shift >= 0; shift -= 8) s += static_cast<char>((v >> shift) & 0xFF);
         return s;
     };
     return std::string("\x89PNG\r\n\x1A\n", 8) + be32(13) + "IHDR" + be32(static_cast<unsigned>(w)) +
-           be32(static_cast<unsigned>(h)) + std::string("\x08\x06\x00\x00\x00", 5) + be32(0) + "IEND";
+           be32(static_cast<unsigned>(h)) + std::string("\x08\x06\x00\x00\x00", 5) + be32(0) + "IEND" +
+           (marker ? std::string(1, marker) : std::string());
 }
 int add_image(const std::string& bytes) {
     char* buffer = hr_buffer(static_cast<int>(bytes.size()));
@@ -452,4 +453,63 @@ TEST(bridge_prune_does_not_touch_the_document_or_history) {
     CHECK_EQ(0, hr_prune_images());                    // ikinci çağrı da zararsız
     hr_reset();
     CHECK_EQ(0, hr_prune_images());                    // boş harita
+}
+
+TEST(bridge_save_and_open_round_trip_images_by_hash) {
+    hr_reset();
+    const std::string png = tiny_png(200, 100);
+    const int image = add_image(png);
+    const int shape = hr_add_image_shape(1, image, 10, 20, 200);
+    CHECK(shape > 0);
+    const std::string saved = hr_save_json();
+    CHECK(contains(saved, "\"version\": 2"));
+    CHECK(contains(saved, "\"images\": [\n    {\"sha256\": \""));
+    CHECK(contains(saved, "\"image\": \""));
+
+    hr_reset();  // boş sayfa: resim yok
+    char* buffer = hr_buffer(static_cast<int>(saved.size()));
+    std::memcpy(buffer, saved.data(), saved.size());
+    CHECK_EQ(1, hr_load_buffer(static_cast<int>(saved.size())));
+
+    // Harita açıldı, resim eksik ama şekil ona bağlı
+    CHECK(contains(state(), "\"image\":1"));
+    CHECK(contains(state(), "\"missing\":true"));
+    CHECK_EQ(0, hr_image_size(1));
+
+    // Resim dosyası sonradan verilir: özet eşleşir, aynı numaraya oturur
+    CHECK_EQ(1, add_image(png));
+    CHECK(contains(state(), "\"missing\":false"));
+    CHECK_EQ(static_cast<int>(png.size()), hr_image_size(1));
+    CHECK_EQ(saved, std::string(hr_save_json()));  // yeniden kayıt aynı metin
+}
+
+TEST(bridge_open_with_a_wrong_image_file_keeps_the_placeholder) {
+    hr_reset();
+    const int image = add_image(tiny_png(200, 100, 'A'));
+    hr_add_image_shape(1, image, 0, 0, 100);
+    const std::string saved = hr_save_json();
+    hr_reset();
+    char* buffer = hr_buffer(static_cast<int>(saved.size()));
+    std::memcpy(buffer, saved.data(), saved.size());
+    CHECK_EQ(1, hr_load_buffer(static_cast<int>(saved.size())));
+
+    const int stranger = add_image(tiny_png(200, 100, 'B'));  // aynı boyutta ama başka içerik
+    CHECK(stranger != 1);
+    CHECK(contains(state(), "\"missing\":true"));  // asıl resim hâlâ eksik
+    CHECK_EQ(1, hr_prune_images());                 // anılmayan yabancı resim atılır
+    CHECK_EQ(0, hr_image_size(stranger));
+    CHECK(contains(state(), "\"image\":1"));
+}
+
+TEST(bridge_failed_open_keeps_images_of_the_current_map) {
+    hr_reset();
+    const int image = add_image(tiny_png(200, 100));
+    hr_add_image_shape(1, image, 0, 0, 100);
+    const std::string before = state();
+    const std::string bad = "{\"format\":\"dipl-harita\",\"version\":2}";
+    char* buffer = hr_buffer(static_cast<int>(bad.size()));
+    std::memcpy(buffer, bad.data(), bad.size());
+    CHECK_EQ(0, hr_load_buffer(static_cast<int>(bad.size())));
+    CHECK(state() == before);
+    CHECK(hr_image_size(image) > 0);
 }

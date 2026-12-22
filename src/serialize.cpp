@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <map>
 #include <utility>
 #include <vector>
 
@@ -52,10 +53,44 @@ void append_color(std::string& out, const Color& color) {
 
 }  // namespace
 
-std::string to_json(const Document& doc) {
+namespace {
+
+const char* format_name(ImageFormat format) {
+    switch (format) {
+        case ImageFormat::Png: return "png";
+        case ImageFormat::Jpeg: return "jpeg";
+        case ImageFormat::WebP: return "webp";
+    }
+    return "png";  // erişilmez; derleyici uyarısı için
+}
+
+}  // namespace
+
+std::string to_json(const Document& doc) { return to_json(doc, ImageStore{}); }
+
+std::string to_json(const Document& doc, const ImageStore& images) {
+    // Yazılacak resimler: belgenin kullandığı ve depoda gerçekten bulunanlar.
+    std::vector<ImageId> written;
+    for (const ImageId id : doc.used_images()) {
+        if (images.find(id) != nullptr) written.push_back(id);
+    }
+    const auto sha_of = [&](ImageId id) -> const std::string* {
+        const StoredImage* image = images.find(id);
+        return image == nullptr ? nullptr : &image->sha256;
+    };
+
     std::string out;
     out += "{\n  \"format\": \"dipl-harita\",\n  \"version\": " + std::to_string(kFormatVersion) +
-           ",\n  \"nextId\": " + std::to_string(doc.next_id()) + ",\n  \"shapes\": [";
+           ",\n  \"nextId\": " + std::to_string(doc.next_id()) + ",\n  \"images\": [";
+    const char* image_separator = "\n    ";
+    for (const ImageId id : written) {
+        const StoredImage& image = *images.find(id);
+        out += image_separator;
+        image_separator = ",\n    ";
+        out += "{\"sha256\": \"" + image.sha256 + "\", \"format\": \"" + format_name(image.info.format) +
+               "\", \"w\": " + std::to_string(image.info.width) + ", \"h\": " + std::to_string(image.info.height) + "}";
+    }
+    out += written.empty() ? "],\n  \"shapes\": [" : "\n  ],\n  \"shapes\": [";
 
     const char* separator = "\n    ";
     for (const Shape& s : doc.shapes()) {
@@ -80,6 +115,9 @@ std::string to_json(const Document& doc) {
         }
         out += ", \"stroke\": ";
         append_color(out, s.stroke);
+        if (s.image != kNoImage) {
+            if (const std::string* sha = sha_of(s.image)) out += ", \"image\": \"" + *sha + "\"";
+        }
         out += '}';
     }
     out += doc.shapes().empty() ? "],\n  \"arrows\": [" : "\n  ],\n  \"arrows\": [";
@@ -435,7 +473,47 @@ struct Reader {
         return true;
     }
 
-    bool read_shape(const Value& v, Shape& s, const std::string& where) {
+    // Resim özeti -> depodaki numara (yalnız sürüm 2'de dolu; sürüm 1'de "image" alanı yok sayılır).
+    using ImageIds = std::map<std::string, ImageId>;
+
+    // Sürüm 2'nin "images" dizisini depoya "eksik" kayıtlar olarak açar; özet -> numara tablosunu doldurur.
+    bool read_images(const Value& list, ImageStore& store, ImageIds& ids) {
+        if (list.type != Value::Type::Array) return fail("'images' bir dizi olmalı");
+        if (static_cast<int>(list.items.size()) > kMaxImages) return fail("çok fazla resim var");
+        for (std::size_t i = 0; i < list.items.size(); ++i) {
+            const Value& entry = list.items[i];
+            const std::string where = "Resim " + std::to_string(i + 1);
+            if (entry.type != Value::Type::Object) return fail(where + " bir nesne olmalı");
+
+            const Value* sha = member(entry, "sha256");
+            if (sha == nullptr || sha->type != Value::Type::String) return fail(where + ": 'sha256' metin olmalı");
+            const Value* format_value = member(entry, "format");
+            if (format_value == nullptr || format_value->type != Value::Type::String) {
+                return fail(where + ": 'format' metin olmalı");
+            }
+            ImageFormat format;
+            if (format_value->text == "png") format = ImageFormat::Png;
+            else if (format_value->text == "jpeg") format = ImageFormat::Jpeg;
+            else if (format_value->text == "webp") format = ImageFormat::WebP;
+            else return fail(where + ": 'format' png, jpeg ya da webp olmalı");
+
+            int width = 0;
+            int height = 0;
+            if (!read_int(entry, "w", 1, kMaxImageSide, width, where) ||
+                !read_int(entry, "h", 1, kMaxImageSide, height, where)) {
+                return false;
+            }
+            if (ids.count(sha->text) != 0) return fail(where + ": aynı resim iki kez anılmış");
+
+            std::string reason;
+            const auto id = store.add_missing(sha->text, format, width, height, &reason);
+            if (!id) return fail(where + ": " + reason);
+            ids.emplace(sha->text, *id);
+        }
+        return true;
+    }
+
+    bool read_shape(const Value& v, Shape& s, const std::string& where, const ImageIds* ids) {
         if (v.type != Value::Type::Object) return fail(where + " bir nesne olmalı");
         int kind = 0;
         if (!read_int(v, "id", 1, kMaxId, s.id, where) || !read_int(v, "kind", 0, 2, kind, where) ||
@@ -454,6 +532,14 @@ struct Reader {
             return false;
         }
         s.stroke = *stroke;
+
+        const Value* image = member(v, "image");
+        if (ids != nullptr && image != nullptr && image->type != Value::Type::Null) {
+            if (image->type != Value::Type::String) return fail(where + ": 'image' bir resim özeti (metin) olmalı");
+            const auto found = ids->find(image->text);
+            if (found == ids->end()) return fail(where + ": 'image' 'images' listesinde olmayan bir resmi anıyor");
+            s.image = found->second;
+        }
         return true;
     }
 
@@ -467,8 +553,14 @@ struct Reader {
 }  // namespace
 
 std::optional<Document> from_json(std::string_view text, std::string* error) {
+    auto map = load_map(text, error);
+    if (!map) return std::nullopt;
+    return std::move(map->doc);
+}
+
+std::optional<LoadedMap> load_map(std::string_view text, std::string* error) {
     std::string message;
-    const auto fail = [&]() -> std::optional<Document> {
+    const auto fail = [&]() -> std::optional<LoadedMap> {
         if (error != nullptr) *error = message;
         return std::nullopt;
     };
@@ -525,9 +617,25 @@ std::optional<Document> from_json(std::string_view text, std::string* error) {
         return fail();
     }
 
+    // Sürüm 2: resim listesi önce (şekiller özetle anar). Sürüm 1'de resim yoktur.
+    ImageStore store;
+    Reader::ImageIds image_ids;
+    const bool has_images = version->number >= 2;
+    if (has_images) {
+        const Value* images_value = member(root, "images");
+        if (images_value == nullptr) {
+            reader.fail("'images' alanı eksik");
+            return fail();
+        }
+        if (!reader.read_images(*images_value, store, image_ids)) return fail();
+    }
+
     std::vector<Shape> shapes(shapes_value->items.size());
     for (std::size_t i = 0; i < shapes.size(); ++i) {
-        if (!reader.read_shape(shapes_value->items[i], shapes[i], "Şekil " + std::to_string(i + 1))) return fail();
+        if (!reader.read_shape(shapes_value->items[i], shapes[i], "Şekil " + std::to_string(i + 1),
+                               has_images ? &image_ids : nullptr)) {
+            return fail();
+        }
     }
     std::vector<Arrow> arrows(arrows_value->items.size());
     for (std::size_t i = 0; i < arrows.size(); ++i) {
@@ -539,7 +647,7 @@ std::optional<Document> from_json(std::string_view text, std::string* error) {
         message = "Dosya geçersiz: " + message;
         return fail();
     }
-    return doc;
+    return LoadedMap{std::move(*doc), std::move(store)};
 }
 
 }  // namespace harita

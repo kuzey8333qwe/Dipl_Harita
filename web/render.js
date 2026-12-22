@@ -1,4 +1,4 @@
-// Çizim: çekirdekten gelen durumu SVG öğelerine çevirir. Karar vermez, yalnız çizer.
+﻿// Çizim: çekirdekten gelen durumu SVG öğelerine çevirir. Karar vermez, yalnız çizer.
 'use strict';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -46,7 +46,7 @@ function shapeElement(shape) {
 // pictures: Map(resim numarası -> { sha, url }); broken: açılamayan özetler; onError: açılamazsa çağrılır.
 function pictureElements(shape, pictures, broken, onError) {
     const picture = pictures.get(shape.image);
-    if (!picture || broken.has(picture.sha)) {
+    if (!picture || picture.missing || broken.has(picture.sha)) {
         const note = svgElement('text', {
             class: 'picture-note',
             x: shape.x + shape.w / 2,
@@ -54,7 +54,7 @@ function pictureElements(shape, pictures, broken, onError) {
             'text-anchor': 'middle',
             'dominant-baseline': 'middle',
         });
-        note.textContent = 'Resim açılamadı';
+        note.textContent = picture && picture.missing ? 'Resim dosyası yok' : 'Resim açılamadı';
         return [geometryElement(shape, { class: 'picture-missing' }), note];
     }
     const clipId = `clip-${shape.id}`;

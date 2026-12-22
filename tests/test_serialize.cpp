@@ -1,8 +1,9 @@
-// Dosya biçimi: yazma, okuma, bozuk ve kötü niyetli dosyaya dayanıklılık.
+﻿// Dosya biçimi: yazma, okuma, bozuk ve kötü niyetli dosyaya dayanıklılık.
 #include <cstdint>
 #include <string>
 
 #include "editor.hpp"
+#include "image.hpp"
 #include "mini_test.hpp"
 #include "serialize.hpp"
 
@@ -108,8 +109,9 @@ TEST(serialize_format_is_stable) {
     CHECK(to_json(ed.doc()) ==
           "{\n"
           "  \"format\": \"dipl-harita\",\n"
-          "  \"version\": 1,\n"
+          "  \"version\": 2,\n"
           "  \"nextId\": 4,\n"
+          "  \"images\": [],\n"
           "  \"shapes\": [\n"
           "    {\"id\": 1, \"kind\": 1, \"x\": 10, \"y\": 20.5, \"w\": 160, \"h\": 80, "
           "\"text\": \"Ana \\\"fikir\\\"\", \"fill\": null, \"stroke\": \"#333333\"},\n"
@@ -168,7 +170,7 @@ TEST(from_json_checks_format_and_version) {
     CHECK(!loads(variant("\"version\":1", "\"version\":null")));
 
     // Daha yeni sürüm: yanlış okumak yerine açıkça söyler.
-    CHECK(contains(error_of(variant("\"version\":1", "\"version\":2")), "daha yeni"));
+    CHECK(contains(error_of(variant("\"version\":1", "\"version\":3")), "daha yeni"));
     CHECK(contains(error_of(variant("\"version\":1", "\"version\":99999999999")), "daha yeni"));
 }
 
@@ -403,4 +405,213 @@ TEST(from_json_survives_random_corruption) {
         for (const Shape& s : doc->shapes()) CHECK(is_valid_text(s.text));
     }
     CHECK(accepted >= 0);  // yalnız sayacı kullanır; yüksek ya da düşük olması hata değil
+}
+
+// --- Sürüm 2: resimler ---
+
+namespace {
+
+std::string tiny_png(int w, int h, char marker = 'A') {  // marker: aynı boyutta farklı içerik (farklı özet) için
+    const auto be32 = [](unsigned v) {
+        std::string s;
+        for (int shift = 24; shift >= 0; shift -= 8) s += static_cast<char>((v >> shift) & 0xFF);
+        return s;
+    };
+    return std::string("\x89PNG\r\n\x1A\n", 8) + be32(13) + "IHDR" + be32(static_cast<unsigned>(w)) +
+           be32(static_cast<unsigned>(h)) + std::string("\x08\x06\x00\x00\x00", 5) + be32(0) + "IEND" + marker;
+}
+
+const char* const kSha = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+const char* const kSha2 = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
+
+// Resim anan küçük bir v2 dosyası; `images` ve `shape_image` parçaları değiştirilebilir.
+std::string v2(const std::string& images, const std::string& shape_extra) {
+    return R"({"format":"dipl-harita","version":2,"nextId":2,"images":)" + images +
+           R"(,"shapes":[{"id":1,"kind":0,"x":0,"y":0,"w":100,"h":50,"text":"","fill":null,"stroke":"#333333")" +
+           shape_extra + R"(}],"arrows":[]})";
+}
+
+std::string one_image(const std::string& sha = kSha) {
+    return R"([{"sha256":")" + sha + R"(","format":"png","w":200,"h":100}])";
+}
+
+std::string error_of_map(const std::string& json) {
+    std::string error;
+    CHECK(!load_map(json, &error).has_value());
+    CHECK(!error.empty());
+    return error;
+}
+
+}  // namespace
+
+TEST(serialize_v2_roundtrip_keeps_image_references) {
+    ImageStore store;
+    const ImageId first = *store.add(tiny_png(200, 100, 'A'));
+    const ImageId second = *store.add(tiny_png(30, 40, 'B'));
+    const ImageId unused = *store.add(tiny_png(5, 5, 'C'));  // hiçbir şekilde yok: dosyaya yazılmaz
+    (void)unused;
+
+    Editor ed;
+    const Id a = *ed.add_shape(ShapeKind::Rectangle, 0, 0, 100, 50);
+    const Id b = *ed.add_shape(ShapeKind::Ellipse, 10, 10, 80, 80);
+    const Id c = *ed.add_shape(ShapeKind::Rectangle, 20, 20, 10, 10);  // resimsiz
+    ed.set_image(a, second);  // numara sırası ≠ şekil sırası: dosya yine de tutarlı olmalı
+    ed.set_image(b, first);
+    (void)c;
+
+    const std::string json = to_json(ed.doc(), store);
+    CHECK(contains(json, "\"images\": ["));
+    CHECK(!contains(json, tiny_png(5, 5, 'C').substr(0, 4)));  // baytlar JSON'a girmez
+
+    std::string error;
+    auto loaded = load_map(json, &error);
+    CHECK(loaded.has_value());
+    if (!loaded) return;
+    CHECK_EQ(2, loaded->images.count());  // yalnız kullanılan 2 resim anıldı (kullanılmayan yazılmadı)
+    for (const Shape& shape : loaded->doc.shapes()) {
+        if (shape.image == kNoImage) continue;
+        const StoredImage* image = loaded->images.find(shape.image);
+        CHECK(image != nullptr);
+        CHECK(image != nullptr && image->missing);  // baytlar dosyada yok: eksik gelir
+    }
+    // Aynı şeklin aynı resmi anması: özet üzerinden
+    const Shape* loaded_a = loaded->doc.find(a);
+    const Shape* loaded_b = loaded->doc.find(b);
+    CHECK(loaded_a != nullptr && loaded_b != nullptr);
+    if (!loaded_a || !loaded_b) return;
+    CHECK(loaded->images.find(loaded_a->image)->sha256 == store.find(second)->sha256);
+    CHECK(loaded->images.find(loaded_b->image)->sha256 == store.find(first)->sha256);
+    CHECK_EQ(30, loaded->images.find(loaded_a->image)->info.width);
+    CHECK_EQ(kNoImage, loaded->doc.find(c)->image);
+
+    // Belirli çıktı: yüklenip yeniden yazılan metin ilkiyle aynı (eksik resimler de özetiyle yazılır)
+    CHECK(to_json(loaded->doc, loaded->images) == json);
+}
+
+TEST(serialize_loaded_missing_image_gets_its_bytes_later_by_hash) {
+    ImageStore original;
+    const std::string bytes = tiny_png(200, 100);
+    const ImageId id = *original.add(bytes);
+    Editor ed;
+    const Id shape = *ed.add_shape(ShapeKind::Rectangle, 0, 0, 100, 50);
+    ed.set_image(shape, id);
+
+    auto loaded = load_map(to_json(ed.doc(), original));
+    CHECK(loaded.has_value());
+    if (!loaded) return;
+    const ImageId loaded_id = loaded->doc.find(shape)->image;
+    CHECK(loaded->images.find(loaded_id)->missing);
+    CHECK_EQ(0, static_cast<int>(loaded->images.total_bytes()));
+
+    // Yanlış içerik: eşleşmez, eksik kayıt eksik kalır, yeni (anılmayan) resim olarak girer
+    const ImageId other = *loaded->images.add(tiny_png(200, 100, 'Z'));
+    CHECK(other != loaded_id);
+    CHECK(loaded->images.find(loaded_id)->missing);
+
+    // Doğru içerik: aynı numaraya oturur, şekil bağı bozulmaz
+    CHECK_EQ(loaded_id, *loaded->images.add(bytes));
+    CHECK(!loaded->images.find(loaded_id)->missing);
+    CHECK_EQ(bytes.size() + tiny_png(200, 100, 'Z').size(), loaded->images.total_bytes());
+    CHECK_EQ(loaded_id, loaded->doc.find(shape)->image);
+}
+
+TEST(serialize_v1_files_still_load_and_ignore_image_fields) {
+    auto loaded = load_map(kGood);
+    CHECK(loaded.has_value());
+    CHECK(loaded && loaded->images.count() == 0);
+    // v1'de "image" alanı tanımsızdır: yok sayılır (yeni sürümün alanını eski dosya taşımaz, taşısa da zarar vermez)
+    const std::string v1_with_image = variant("\"stroke\":\"#333333\"},", "\"stroke\":\"#333333\",\"image\":\"abc\"},");
+    auto ignored = load_map(v1_with_image);
+    CHECK(ignored.has_value());
+    CHECK(ignored && ignored->doc.find(1)->image == kNoImage);
+}
+
+TEST(serialize_v2_requires_a_valid_images_list) {
+    CHECK(load_map(v2("[]", "")).has_value());
+    CHECK(load_map(v2(one_image(), "")).has_value());  // anılan ama kullanılmayan resim zararsız
+    CHECK(contains(error_of_map(variant("\"version\":1", "\"version\":2")), "images"));  // alan eksik
+    CHECK(!load_map(v2("{}", "")).has_value());
+    CHECK(!load_map(v2("null", "")).has_value());
+    CHECK(!load_map(v2("[1]", "")).has_value());
+    CHECK(!load_map(v2(R"([{"format":"png","w":1,"h":1}])", "")).has_value());           // sha yok
+    CHECK(!load_map(v2(R"([{"sha256":"abc","format":"png","w":1,"h":1}])", "")).has_value());  // kısa özet
+    CHECK(!load_map(v2(one_image(std::string(64, 'G')), "")).has_value());                  // onaltılık değil
+    CHECK(!load_map(v2(one_image(std::string(64, 'A')), "")).has_value());                  // büyük harf: yazarken küçük yazılır
+    CHECK(!load_map(v2(R"([{"sha256":")" + std::string(kSha) + R"(","format":"gif","w":1,"h":1}])", "")).has_value());
+    CHECK(!load_map(v2(R"([{"sha256":")" + std::string(kSha) + R"(","format":"svg","w":1,"h":1}])", "")).has_value());
+    CHECK(!load_map(v2(R"([{"sha256":")" + std::string(kSha) + R"(","format":1,"w":1,"h":1}])", "")).has_value());
+    CHECK(!load_map(v2(R"([{"sha256":")" + std::string(kSha) + R"(","format":"png","w":0,"h":1}])", "")).has_value());
+    CHECK(!load_map(v2(R"([{"sha256":")" + std::string(kSha) + R"(","format":"png","w":1,"h":10001}])", "")).has_value());
+    CHECK(!load_map(v2(R"([{"sha256":")" + std::string(kSha) + R"(","format":"png","w":1.5,"h":1}])", "")).has_value());
+    CHECK(!load_map(v2(R"([{"sha256":")" + std::string(kSha) + R"(","format":"png","w":5000,"h":5001}])", "")).has_value());  // 25 MP üstü
+
+    // Aynı özet iki kez
+    const std::string twice = R"([{"sha256":")" + std::string(kSha) + R"(","format":"png","w":1,"h":1},)"
+                              R"({"sha256":")" + std::string(kSha) + R"(","format":"png","w":2,"h":2}])";
+    CHECK(contains(error_of_map(v2(twice, "")), "iki kez"));
+}
+
+TEST(serialize_v2_limits_the_number_of_images) {
+    std::string many = "[";
+    for (int i = 0; i <= kMaxImages; ++i) {  // 201 resim
+        char sha[65];
+        std::snprintf(sha, sizeof sha, "%064x", i);
+        many += std::string(i ? "," : "") + R"({"sha256":")" + sha + R"(","format":"png","w":1,"h":1})";
+    }
+    many += "]";
+    CHECK(contains(error_of_map(v2(many, "")), "çok fazla"));
+}
+
+TEST(serialize_v2_shape_image_must_name_a_listed_image) {
+    const std::string ok = R"(,"image":")" + std::string(kSha) + "\"";
+    auto loaded = load_map(v2(one_image(), ok));
+    CHECK(loaded.has_value());
+    CHECK(loaded && loaded->doc.find(1)->image != kNoImage);
+
+    CHECK(load_map(v2(one_image(), R"(,"image":null)")).has_value());  // boş: resimsiz
+    CHECK(contains(error_of_map(v2(one_image(), R"(,"image":")" + std::string(kSha2) + "\"")), "olmayan"));
+    CHECK(!load_map(v2("[]", ok)).has_value());                               // liste boş
+    CHECK(!load_map(v2(one_image(), R"(,"image":5)")).has_value());           // sayı
+    CHECK(!load_map(v2(one_image(), R"(,"image":["x"])")).has_value());       // dizi
+    CHECK(!load_map(v2(one_image(), R"(,"image":"")")).has_value());          // boş özet
+}
+
+TEST(serialize_writer_skips_references_to_images_the_store_does_not_have) {
+    Editor ed;
+    const Id shape = *ed.add_shape(ShapeKind::Rectangle, 0, 0, 100, 50);
+    ed.set_image(shape, 42);  // depoda yok
+    const std::string json = to_json(ed.doc(), ImageStore{});
+    CHECK(!contains(json, "\"image\""));
+    CHECK(load_map(json).has_value());  // yine de geçerli dosya
+}
+
+TEST(serialize_v2_survives_random_corruption_with_images) {
+    ImageStore store;
+    Editor ed;
+    const Id a = *ed.add_shape(ShapeKind::Rectangle, 0, 0, 100, 50);
+    ed.set_image(a, *store.add(tiny_png(200, 100)));
+    const std::string good = to_json(ed.doc(), store);
+    Rng rng{0x1234567};
+    for (int round = 0; round < 4000; ++round) {
+        std::string bad = good;
+        const int edits = 1 + static_cast<int>(rng.below(4));
+        for (int i = 0; i < edits; ++i) {
+            const std::size_t at = rng.below(static_cast<std::uint32_t>(bad.size()));
+            switch (rng.below(3)) {
+                case 0: bad[at] = static_cast<char>(rng.below(256)); break;
+                case 1: bad.erase(at, 1 + rng.below(8)); break;
+                default: bad.insert(at, 1, static_cast<char>(rng.below(256))); break;
+            }
+            if (bad.empty()) break;
+        }
+        std::string error;
+        const auto loaded = load_map(bad, &error);  // çökmemeli; sonuç ne olursa olsun tutarlı
+        if (loaded) {
+            for (const Shape& shape : loaded->doc.shapes()) {
+                CHECK(shape.image == kNoImage || loaded->images.contains(shape.image));  // asılı numara yok
+            }
+        } else {
+            CHECK(!error.empty());
+        }
+    }
 }

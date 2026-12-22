@@ -228,7 +228,7 @@ HR_EXPORT int hr_redo() { return editor().redo(); }
 
 HR_EXPORT const char* hr_save_json() {
     static std::string json;  // dönen işaretçi yaşasın diye kalıcı
-    json = harita::to_json(editor().doc());
+    json = harita::to_json(editor().doc(), images());
     return json.c_str();
 }
 
@@ -248,14 +248,16 @@ HR_EXPORT int hr_load_buffer(int length) {
         return 0;
     }
     std::string error;
-    auto doc = harita::from_json(std::string_view(buffer.data(), static_cast<std::size_t>(length)), &error);
+    auto map = harita::load_map(std::string_view(buffer.data(), static_cast<std::size_t>(length)), &error);
     release();
-    if (!doc) {
-        last_error() = error;  // harita değişmedi: eski belge ve geçmiş olduğu gibi
+    if (!map) {
+        last_error() = error;  // harita değişmedi: eski belge, geçmiş ve resimler olduğu gibi
         return 0;
     }
-    editor() = harita::Editor(std::move(*doc));
-    images() = harita::ImageStore{};  // dosya (şimdilik) resim taşımıyor: eski haritanın resimleri kalmasın
+    // Dosyanın andığı resimler "eksik" olarak gelir; baytlar sonra hr_add_image ile (özet eşleşince) yerine oturur.
+    // Eski haritanın resimleri atılır: numaralar yeni depoya göredir.
+    editor() = harita::Editor(std::move(map->doc));
+    images() = std::move(map->images);
     last_error().clear();
     return 1;
 }
@@ -307,7 +309,8 @@ HR_EXPORT const char* hr_state_json() {
     separator = "";
     for (const auto& [id, image] : images().all()) {
         out << separator << "{\"id\":" << id << ",\"w\":" << image.info.width << ",\"h\":" << image.info.height
-            << ",\"mime\":\"" << harita::image_mime(image.info.format) << "\",\"sha\":\"" << image.sha256 << "\"}";
+            << ",\"mime\":\"" << harita::image_mime(image.info.format) << "\",\"sha\":\"" << image.sha256
+            << "\",\"missing\":" << (image.missing ? "true" : "false") << "}";
         separator = ",";
     }
     out << "],\"canUndo\":" << (editor().can_undo() ? "true" : "false")

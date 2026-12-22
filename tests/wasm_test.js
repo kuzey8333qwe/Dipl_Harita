@@ -71,7 +71,7 @@ createHarita().then((core) => {
     assert.equal(load('{"bozuk"'), 0);
     assert.match(lastError(), /Dosya okunamadı/);
     assert.deepEqual(state(), before);
-    assert.equal(load(saved.replace('"version": 1', '"version": 2')), 0);
+    assert.equal(load(saved.replace('"version": 2', '"version": 3')), 0);
     assert.match(lastError(), /daha yeni/);
     assert.equal(load(new Uint8Array([0x7b, 0xff, 0x7d])), 0); // geçersiz UTF-8 baytı
     assert.deepEqual(state(), before);
@@ -113,6 +113,22 @@ createHarita().then((core) => {
     assert.equal(addImage(encoder.encode('<svg onload="alert(1)"></svg>')), 0);
     assert.match(lastError(), /Desteklenmeyen/);
     assert.equal(state().images.length, 1);
+
+    // Resimli harita kaydet -> boş sayfa -> aç: resim eksik gelir, baytlar özetle yerine oturur
+    const imageSaved = save();
+    assert.match(imageSaved, /"version": 2/);
+    assert.match(imageSaved, /"images": \[\n    \{"sha256": "[0-9a-f]{64}", "format": "png", "w": 1, "h": 1\}/);
+    const sha = state().images[0].sha;
+    call('hr_reset', null);
+    assert.equal(load(imageSaved), 1);
+    assert.equal(state().shapes[0].image, 1);
+    assert.equal(state().images[0].missing, true);
+    assert.equal(num('hr_image_size', 1), 0);
+    assert.equal(addImage(png), 1); // aynı içerik: eksik kayda oturur
+    assert.equal(state().images[0].missing, false);
+    assert.equal(state().images[0].sha, sha);
+    assert.equal(save(), imageSaved);
+    assert.equal(num('hr_prune_images'), 0);
 
     // Kötü niyetli büyük dosyalar: reddedilir, çökmez, yığın taşmaz
     assert.equal(load('['.repeat(20 * 1024 * 1024)), 0);

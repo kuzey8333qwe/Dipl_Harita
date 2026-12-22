@@ -1,5 +1,6 @@
 ﻿// Resim başlığı denetimi (PNG/JPEG/WebP) ve resim deposu.
 #include <cstdint>
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -346,4 +347,63 @@ TEST(store_keep_only_drops_the_rest_and_frees_space) {
     store.keep_only({});
     CHECK_EQ(0, store.count());
     CHECK_EQ(0u, store.total_bytes());
+}
+
+// --- Eksik (dosyası elde olmayan) resim kayıtları ---
+
+TEST(store_add_missing_validates_and_dedups) {
+    ImageStore store;
+    const std::string sha(64, 'a');
+    std::string error;
+    const auto id = store.add_missing(sha, ImageFormat::Png, 200, 100, &error);
+    CHECK(id.has_value());
+    if (!id) return;
+    CHECK(store.find(*id)->missing);
+    CHECK_EQ(200, store.find(*id)->info.width);
+    CHECK_EQ(0u, store.total_bytes());  // baytı yok: toplam bayt artmaz
+    CHECK_EQ(*id, *store.add_missing(sha, ImageFormat::Png, 1, 1));  // aynı özet: aynı numara
+
+    CHECK(!store.add_missing("zz", ImageFormat::Png, 1, 1, &error).has_value());
+    CHECK(!error.empty());
+    CHECK(!store.add_missing(std::string(64, 'A'), ImageFormat::Png, 1, 1).has_value());  // büyük harf
+    CHECK(!store.add_missing(std::string(63, 'a'), ImageFormat::Png, 1, 1).has_value());
+    CHECK(!store.add_missing(std::string(64, 'b'), ImageFormat::Png, 0, 1).has_value());
+    CHECK(!store.add_missing(std::string(64, 'b'), ImageFormat::Png, kMaxImageSide + 1, 1).has_value());
+    CHECK(!store.add_missing(std::string(64, 'b'), ImageFormat::Png, 6000, 6000).has_value());  // piksel sınırı
+    CHECK_EQ(1, store.count());
+}
+
+TEST(store_missing_entries_count_toward_the_image_limit) {
+    ImageStore store;
+    for (int i = 0; i < kMaxImages; ++i) {
+        char sha[65];
+        std::snprintf(sha, sizeof sha, "%064x", i);
+        CHECK(store.add_missing(sha, ImageFormat::Png, 1, 1).has_value());
+    }
+    std::string error;
+    CHECK(!store.add_missing(std::string(64, 'f'), ImageFormat::Png, 1, 1, &error).has_value());
+    CHECK(!error.empty());
+}
+
+TEST(store_fill_missing_only_accepts_the_referenced_content) {
+    ImageStore store;
+    // Gerçek içeriğin özetini bulmak için ayrı bir depoda ekle
+    ImageStore other;
+    const std::string bytes = png(10, 20);
+    const ImageId probe = *other.add(bytes);
+    const std::string sha = other.find(probe)->sha256;
+
+    const ImageId id = *store.add_missing(sha, ImageFormat::Png, 10, 20);
+    std::string error;
+    CHECK(!store.fill_missing(png(10, 21), &error));  // başka içerik
+    CHECK(!error.empty());
+    CHECK(store.find(id)->missing);
+    CHECK(!store.fill_missing("not an image", &error));
+    CHECK(store.find(id)->missing);
+
+    CHECK(store.fill_missing(bytes));
+    CHECK(!store.find(id)->missing);
+    CHECK_EQ(bytes.size(), store.total_bytes());
+    CHECK(!store.fill_missing(bytes, &error));  // zaten yerinde
+    CHECK_EQ(bytes.size(), store.total_bytes());
 }

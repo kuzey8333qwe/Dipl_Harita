@@ -1,4 +1,4 @@
-// Arayüz belge tutmaz: komutu çekirdeğe (C++/WASM) gönderir, çizilecek durumu geri okur.
+﻿// Arayüz belge tutmaz: komutu çekirdeğe (C++/WASM) gönderir, çizilecek durumu geri okur.
 // Burada yalnız "o an ne seçili, parmak ne yapıyor" bilgisi tutulur.
 'use strict';
 
@@ -72,21 +72,57 @@ function start(core) {
     let cleanFile = currentFile();
     const isDirty = () => currentFile() !== cleanFile;
 
-    function saveFile() {
-        const text = currentFile();
-        const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    function download(name, blob) {
+        const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        link.download = FILE_NAME;
+        link.download = name;
         document.body.append(link);
         link.click();
         link.remove();
         setTimeout(() => URL.revokeObjectURL(url), 10000);
-        cleanFile = text;
-        render(`${FILE_NAME} indirmeye gönderildi (tarayıcı konum sorabilir).`);
     }
 
-    async function openFile(file) {
+    const EXTENSIONS = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
+
+    // Kaydet: harita.json + haritanın kullandığı her resim için `resim-<sha256>.<uzantı>` (ayrı dosyalar).
+    // Elde baytı olmayan (eksik) resim indirilemez; harita yine onu özetiyle anar.
+    async function saveFile() {
+        const text = currentFile();
+        const used = new Set(JSON.parse(text).images.map((image) => image.sha256));
+        const pictures = state.images.filter((image) => used.has(image.sha) && !image.missing);
+        const absent = used.size - pictures.length;
+        download(FILE_NAME, new Blob([text], { type: 'application/json' }));
+        for (const image of pictures) {
+            await new Promise((resolve) => setTimeout(resolve, 250)); // art arda indirmeleri tarayıcı seyrek sever
+            const size = call('hr_image_size', image.id);
+            const pointer = core.ccall('hr_image_data', 'number', ['number'], [image.id]);
+            const bytes = core.HEAPU8.slice(pointer, pointer + size);
+            download(`resim-${image.sha}.${EXTENSIONS[image.mime]}`, new Blob([bytes], { type: image.mime }));
+        }
+        cleanFile = text;
+        const parts = [`${FILE_NAME}${pictures.length ? ` ve ${pictures.length} resim` : ''} indirmeye gönderildi (tarayıcı konum ya da çoklu indirme izni sorabilir)`];
+        if (absent) parts.push(`${absent} resmin dosyası elde yok, kaydedilmedi`);
+        render(parts.join(' · '));
+    }
+
+    const isJsonFile = (file) => /\.json$/i.test(file.name) || file.type === 'application/json';
+
+    // Aç: bir harita dosyası (.json) + yanındaki resim dosyaları. Resimler içeriğinin özetiyle eşlenir
+    // (dosya adı önemli değil); haritanın anmadığı resimler atılır, bulunamayanlar gri yer tutucu olur.
+    async function openFiles(files) {
+        if (files.length === 0) return;
+        let maps = files.filter(isJsonFile);
+        const pictures = files.filter((file) => !isJsonFile(file) && isImageFile(file));
+        if (maps.length === 0 && pictures.length > 0) {
+            return render('Harita dosyası (.json) seçilmedi; resimleri haritaya eklemek için "Resim" düğmesini kullanın.');
+        }
+        if (maps.length === 0) maps = [files[0]]; // tanınmayan dosya: çekirdek nedenini söylesin
+        if (maps.length > 1) return render('Aynı anda yalnız bir harita açılabilir.');
+        await openFile(maps[0], pictures);
+    }
+
+    async function openFile(file, pictures = []) {
         if (!file) return;
         // Çekirdek de denetler; ama dev dosyayı belleğe almadan önce burada kesmek daha ucuz.
         if (file.size > MAX_FILE_BYTES) return render('Dosya çok büyük (en çok 32 MB).');
@@ -110,11 +146,26 @@ function start(core) {
         closeEditor(false);
         selected = 0;
         lastTap = null;
+
+        // Resim dosyaları: özeti haritanın anışıyla eşleşen "eksik" kayda oturur; eşleşmeyen yabancı resim
+        // anılmadığı için sonra atılır. Hepsi kötü olsa da harita açık kalır (yer tutucu çizilir).
+        const problems = [];
+        for (const picture of pictures) {
+            const { problem } = await addImageFile(picture);
+            if (problem) problems.push(problem);
+        }
+        const strangers = pictures.length ? call('hr_prune_images') : 0;
         state = readState();
         cleanFile = currentFile();
         fitView();
         setMode('select');
-        render(`Açıldı: ${file.name} (${state.shapes.length} şekil, ${state.arrows.length} ok)`);
+
+        const missing = state.images.filter((image) => image.missing).length;
+        const parts = [`Açıldı: ${file.name} (${state.shapes.length} şekil, ${state.arrows.length} ok)`];
+        if (missing) parts.push(`${missing} resim dosyası eksik (resim-….png/jpg/webp dosyalarını da seçerek açın)`);
+        if (strangers) parts.push(`${strangers} resim bu haritaya ait değil, atlandı`);
+        if (problems.length) parts.push(problems.join(' · '));
+        render(parts.join(' · '));
     }
 
     // --- Resimler ---
@@ -133,7 +184,7 @@ function start(core) {
             }
         }
         for (const image of state.images) {
-            if (pictureUrls.has(image.sha)) continue;
+            if (image.missing || pictureUrls.has(image.sha)) continue; // eksik resmin baytı yok
             const size = call('hr_image_size', image.id);
             const pointer = core.ccall('hr_image_data', 'number', ['number'], [image.id]);
             // slice kopyalar: bellek büyüyüp HEAPU8 yenilense de adres eskimez
@@ -144,10 +195,28 @@ function start(core) {
 
     // render() için { resim numarası -> { sha, url } }
     const picturesById = () =>
-        new Map(state.images.map((image) => [image.id, { sha: image.sha, url: pictureUrls.get(image.sha) }]));
+        new Map(state.images.map((image) => [image.id, { sha: image.sha, url: pictureUrls.get(image.sha), missing: image.missing }]));
 
     function readImageFile(file) {
         return file.arrayBuffer().then((buffer) => new Uint8Array(buffer));
+    }
+
+    // Tek resim dosyasını çekirdeğe yükler: { id } ya da { problem } (kullanıcıya gösterilecek metin).
+    async function addImageFile(file) {
+        if (file.size > MAX_IMAGE_BYTES) return { problem: `${file.name}: resim çok büyük (en çok 8 MB)` };
+        let bytes;
+        try {
+            bytes = await readImageFile(file);
+        } catch (error) {
+            console.error(error);
+            return { problem: `${file.name}: okunamadı` };
+        }
+        const pointer = call('hr_buffer', bytes.length);
+        if (pointer === 0) return { problem: `${file.name}: resim çok büyük` };
+        core.HEAPU8.set(bytes, pointer); // hr_buffer'dan SONRA oku (bellek büyüyebilir)
+        const id = call('hr_add_image', bytes.length);
+        if (id === 0) return { problem: `${file.name}: ${core.ccall('hr_last_error', 'string', [], [])}` };
+        return { id };
     }
 
     // Dosyaları çekirdeğe yükler; resim numaralarını (başarısızlar atlanır) ve hata metinlerini döner.
@@ -156,26 +225,8 @@ function start(core) {
         const problems = [];
         call('hr_prune_images'); // silinmiş şekillerin (geri alma hakkı da bitmiş) resimleri yer açsın
         for (const file of files) {
-            if (file.size > MAX_IMAGE_BYTES) {
-                problems.push(`${file.name}: resim çok büyük (en çok 8 MB)`);
-                continue;
-            }
-            let bytes;
-            try {
-                bytes = await readImageFile(file);
-            } catch (error) {
-                console.error(error);
-                problems.push(`${file.name}: okunamadı`);
-                continue;
-            }
-            const pointer = call('hr_buffer', bytes.length);
-            if (pointer === 0) {
-                problems.push(`${file.name}: resim çok büyük`);
-                continue;
-            }
-            core.HEAPU8.set(bytes, pointer); // hr_buffer'dan SONRA oku (bellek büyüyebilir)
-            const id = call('hr_add_image', bytes.length);
-            if (id === 0) problems.push(`${file.name}: ${core.ccall('hr_last_error', 'string', [], [])}`);
+            const { id, problem } = await addImageFile(file);
+            if (problem) problems.push(problem);
             else ids.push(id);
         }
         return { ids, problems };
@@ -600,9 +651,9 @@ function start(core) {
     saveButton.addEventListener('click', saveFile);
     openButton.addEventListener('click', () => fileInput.click());
     fileInput.addEventListener('change', () => {
-        const file = fileInput.files[0];
+        const files = [...fileInput.files];
         fileInput.value = ''; // aynı dosya yeniden seçilince de "change" gelsin
-        openFile(file);
+        openFiles(files);
     });
     addImageButton.addEventListener('click', () => imageInput.click());
     imageInput.addEventListener('change', () => {
@@ -624,7 +675,7 @@ function start(core) {
             const hit = call('hr_shape_at', at.x, at.y);
             addImages(images, { target: hit, at });
         } else {
-            openFile(files[0]);
+            openFiles(files);
         }
     });
 
