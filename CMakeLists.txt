@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.20)
+﻿cmake_minimum_required(VERSION 3.20)
 project(dipl_harita LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
@@ -19,6 +19,8 @@ add_library(harita_core STATIC
   src/document.cpp
   src/editor.cpp
   src/serialize.cpp
+  src/image.cpp
+  src/image_store.cpp
   src/bridge.cpp
 )
 target_include_directories(harita_core PUBLIC src)
@@ -39,6 +41,7 @@ add_executable(harita_tests
   tests/test_load.cpp
   tests/test_serialize.cpp
   tests/test_image_ref.cpp
+  tests/test_image.cpp
 )
 target_link_libraries(harita_tests PRIVATE harita_core)
 add_test(NAME harita_tests COMMAND harita_tests)
