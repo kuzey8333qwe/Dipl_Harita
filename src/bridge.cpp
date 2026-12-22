@@ -13,6 +13,7 @@
 #include "editor.hpp"
 #include "image_store.hpp"
 #include "serialize.hpp"
+#include "suggest.hpp"
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
@@ -317,6 +318,33 @@ HR_EXPORT const char* hr_state_json() {
         << ",\"canRedo\":" << (editor().can_redo() ? "true" : "false") << '}';
 
     json = out.str();
+    return json.c_str();
+}
+
+// Öneriler ayrı işlevde: durum JSON'u her çizimde okunur, öneri taraması (en kötü durumda karesel) ise
+// yalnız arayüz isteyince (panel açıkken, düzenleme duraklayınca) çalışsın. Belgeyi değiştirmez.
+HR_EXPORT const char* hr_suggestions_json() {
+    static std::string json;
+    std::string out = "{\"suggestions\":[";
+    const char* separator = "";
+    for (const harita::Suggestion& suggestion : harita::suggest(editor().doc())) {
+        out += separator;
+        out += "{\"kind\":\"";
+        out += harita::suggestion_code(suggestion.kind);
+        out += "\",\"shapes\":[";
+        const char* id_separator = "";
+        for (const harita::Id id : suggestion.shapes) {
+            out += id_separator;
+            out += std::to_string(id);
+            id_separator = ",";
+        }
+        out += "],\"text\":";
+        harita::append_json_string(out, suggestion.text);
+        out += '}';
+        separator = ",";
+    }
+    out += "]}";
+    json = std::move(out);
     return json.c_str();
 }
 }

@@ -39,6 +39,11 @@ int hr_redo();
 // Haritanın çizilecek hali (JSON). Dönen metin bir sonraki çağrıya kadar geçerlidir.
 const char* hr_state_json();
 
+// Düzen önerileri (kural tabanlı, suggest.hpp): {"suggestions":[{"kind","shapes":[id...],"text"}]}.
+// Belgeyi DEĞİŞTİRMEZ (geri al geçmişine girmez). Ayrı işlev: durum JSON'u her çizimde okunur, bu istenince.
+// Dönen metin bir sonraki çağrıya kadar geçerlidir.
+const char* hr_suggestions_json();
+
 // --- Resimler (belgeden ayrı depo; şekil yalnız numara taşır) ---
 // Ekleme: p = hr_buffer(n); JS n baytı p'ye yazar; id = hr_add_image(n). Başarısızsa 0 (neden hr_last_error).
 // Aynı içerik tekrar eklenirse eski numara döner. Yalnız PNG/JPEG/WebP; sınırlar image.hpp'de.
