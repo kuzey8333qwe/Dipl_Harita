@@ -9,7 +9,16 @@ const DRAG_THRESHOLD = 4; // ekran pikseli: bundan az oynama tıklama sayılır
 const canvas = document.getElementById('canvas');
 const world = document.getElementById('world');
 const addButton = document.getElementById('add');
-const kindSelect = document.getElementById('kind');
+const kindButtons = [...document.querySelectorAll('[data-kind]')];
+const kindIcon = document.getElementById('kind-icon');
+const stage = document.getElementById('stage');
+const emptyNote = document.getElementById('empty');
+const emptyAddButton = document.getElementById('empty-add');
+const menu = document.getElementById('menu');
+const styleBar = document.getElementById('bar-style');
+const optionButtons = [...document.querySelectorAll('[data-options]')];
+const fillDot = document.getElementById('fill-dot');
+const strokeDot = document.getElementById('stroke-dot');
 const selectButton = document.getElementById('mode-select');
 const arrowButton = document.getElementById('mode-arrow');
 const statusLine = document.getElementById('status');
@@ -54,6 +63,8 @@ const DOUBLE_TAP_DISTANCE = 24;
 const MIN_SCALE = 0.2;
 const MAX_SCALE = 4;
 const ZOOM_STEP = 1.25;
+const GRID = 24; // arka plandaki noktaların aralığı (harita birimi)
+const KIND_ICONS = ['#i-rect', '#i-round', '#i-ellipse']; // çekirdekteki tür numarası sırasıyla
 
 // "#rrggbb" -> 0xRRGGBB; "-1" (içi boş) olduğu gibi kalır.
 const rgb = (value) => (value.startsWith('#') ? parseInt(value.slice(1), 16) : Number(value));
@@ -73,7 +84,9 @@ function start(core) {
     let action = null; // parmağın/farenin süren işi
     let editing = 0; // yazısı düzenlenen şeklin kimliği
     let lastTap = null; // çift tıklama/dokunma için önceki tıklama
-    let shownSelection = 0; // tür kutusu en son hangi seçime göre ayarlandı
+    let kind = 1; // yeni şeklin türü: en son seçilen ya da değiştirilen şeklinki
+    let shownSelection = 0; // `kind` ve açık seçenekler en son hangi seçime göre ayarlandı
+    let openOptions = ''; // şekil çubuğunda açık olan: '' | 'fill' | 'stroke' | 'kind'
     let suggestions = []; // çekirdeğin son önerileri
     let hints = new Set(); // seçili önerinin anıdığı şekiller (turuncu çerçeve)
     let activeSuggestion = ''; // seçili önerinin anahtarı (tür + şekiller)
@@ -144,7 +157,7 @@ function start(core) {
         const svg = buildSvg(state, pictureDataUris());
         if (!svg) return render('Dışa aktarılacak şekil yok.');
         download('harita.svg', new Blob([svg], { type: 'image/svg+xml' }));
-        render('harita.svg indirmeye gönderildi (resim olarak; haritayı yeniden açmak için Kaydet düğmesini kullanın).');
+        render("harita.svg indirmeye gönderildi (resim olarak; haritayı yeniden açmak için menüdeki Kaydet'i kullanın).");
     }
 
     const PNG_MAX_SIDE = 8192; // tarayıcıların tuval sınırlarının altında
@@ -186,7 +199,7 @@ function start(core) {
         let maps = files.filter(isJsonFile);
         const pictures = files.filter((file) => !isJsonFile(file) && isImageFile(file));
         if (maps.length === 0 && pictures.length > 0) {
-            return render('Harita dosyası (.json) seçilmedi; resimleri haritaya eklemek için "Resim" düğmesini kullanın.');
+            return render('Harita dosyası (.json) seçilmedi; resimleri haritaya eklemek için "Resim ekle" düğmesini kullanın.');
         }
         if (maps.length === 0) maps = [files[0]]; // tanınmayan dosya: çekirdek nedenini söylesin
         if (maps.length > 1) return render('Aynı anda yalnız bir harita açılabilir.');
@@ -317,7 +330,7 @@ function start(core) {
                 shape = call('hr_set_image', target, id, 1) === 1 ? target : 0;
             } else {
                 const step = ((state.shapes.length + added) % 8) * 30; // üst üste tam binmesin (bkz. addShape)
-                shape = call('hr_add_image_shape', Number(kindSelect.value), id, origin.x - IMAGE_WIDTH / 2 + step,
+                shape = call('hr_add_image_shape', kind, id, origin.x - IMAGE_WIDTH / 2 + step,
                     origin.y - IMAGE_WIDTH / 4 + step, IMAGE_WIDTH);
             }
             if (shape === 0) problems.push('resim şekle bağlanamadı (sınır dolmuş olabilir)');
@@ -363,10 +376,13 @@ function start(core) {
             },
         });
         updateButtons();
+        placeStyleBar();
+        emptyNote.hidden = state.shapes.length > 0;
 
         const hint = mode === 'arrow' ? 'Ok: bir şekilden diğerine sürükle (ya da ikisine sırayla tıkla)' : '';
         statusLine.textContent =
             message ?? [`${state.shapes.length} şekil, ${state.arrows.length} ok`, hint].filter(Boolean).join(' · ');
+        statusLine.classList.toggle('count', !message && !hint);
         scheduleSuggestions();
     }
 
@@ -416,12 +432,7 @@ function start(core) {
             const x1 = Math.max(...shapes.map((s) => s.x + s.w));
             const y0 = Math.min(...shapes.map((s) => s.y));
             const y1 = Math.max(...shapes.map((s) => s.y + s.h));
-            const box = canvas.getBoundingClientRect();
-            const free = Math.max(120, box.width - (suggestPanel.hidden ? 0 : suggestPanel.offsetWidth + 16)); // panelin açıkta bıraktığı alan
-            view.scale = clampScale(Math.min(view.scale, (free - 80) / (x1 - x0), (box.height - 80) / (y1 - y0)));
-            view.x = free / 2 - ((x0 + x1) / 2) * view.scale;
-            view.y = box.height / 2 - ((y0 + y1) / 2) * view.scale;
-            applyView();
+            showArea(x0, y0, x1, y1, view.scale);
         }
         render();
         refreshSuggestions();
@@ -442,12 +453,74 @@ function start(core) {
     function updateButtons() {
         const shape = findShape(selected);
         for (const control of [...fillButtons, ...strokeButtons, fillCustom, textButton]) control.disabled = !shape;
+        for (const control of styleBar.querySelectorAll('.shape-only')) control.hidden = !shape; // okta yalnız Sil kalır
         deleteButton.disabled = !selected;
         undoButton.disabled = !state.canUndo;
         redoButton.disabled = !state.canRedo;
-        // Seçim değişince tür kutusu seçili şeklin türünü gösterir.
-        if (shape && shownSelection !== selected) kindSelect.value = String(shape.kind);
+        if (shape) {
+            kind = shape.kind;
+            kindIcon.setAttribute('href', KIND_ICONS[kind]);
+            for (const button of kindButtons) button.setAttribute('aria-pressed', String(Number(button.dataset.kind) === kind));
+            for (const button of fillButtons) button.setAttribute('aria-pressed', String(button.dataset.fill === (shape.fill ?? '-1')));
+            for (const button of strokeButtons) button.setAttribute('aria-pressed', String(button.dataset.stroke === shape.stroke));
+            fillDot.classList.toggle('none', !shape.fill);
+            fillDot.style.background = shape.fill ?? '';
+            strokeDot.style.borderColor = shape.stroke;
+        }
+        if (shownSelection !== selected) showOptions('');
         shownSelection = selected;
+    }
+
+    // --- Seçili nesnenin çubuğu: renk, tür, yazı, sil ---
+    function showOptions(name) {
+        openOptions = name;
+        for (const button of optionButtons) {
+            const open = button.dataset.options === name;
+            button.setAttribute('aria-expanded', String(open));
+            document.getElementById(`options-${button.dataset.options}`).hidden = !open;
+        }
+    }
+
+    // Panellerin tuvalde açık bıraktığı alan (tuval pikseli). Üst yarıdaki paneller üstten, alttakiler alttan yer.
+    function freeArea() {
+        const box = canvas.getBoundingClientRect();
+        const area = { x0: 0, y0: 0, x1: box.width, y1: box.height };
+        for (const id of ['bar-menu', 'bar-tools', 'bar-suggest', 'bar-view']) {
+            const panel = document.getElementById(id).getBoundingClientRect();
+            if (panel.top + panel.bottom < box.height) area.y0 = Math.max(area.y0, panel.bottom);
+            else area.y1 = Math.min(area.y1, panel.top);
+        }
+        if (!suggestPanel.hidden) {
+            const panel = suggestPanel.getBoundingClientRect();
+            if (panel.width > box.width / 2) area.y0 = panel.bottom; // telefonda panel boydan boya
+            else area.x1 = panel.left;
+        }
+        return area;
+    }
+
+    // Çubuk seçimin üstünde durur; üstte yer yoksa altına geçer, kenardan taşmaz.
+    function placeStyleBar() {
+        const shape = findShape(selected);
+        const line = findArrow(selected)?.line;
+        const busy = action?.moved || pinch || editing || mode === 'arrow';
+        styleBar.hidden = busy || !(shape || line);
+        if (styleBar.hidden) return;
+        const [x, top, bottom] = shape
+            ? [shape.x + shape.w / 2, shape.y, shape.y + shape.h]
+            : [(line[0] + line[2]) / 2, (line[1] + line[3]) / 2, (line[1] + line[3]) / 2];
+        const width = styleBar.offsetWidth;
+        const height = styleBar.offsetHeight;
+        const area = freeArea();
+        const space = 14; // seçim çerçevesinin dışında kalsın
+        const edge = 8;
+        const above = toScreen({ x, y: top }).y - space - height;
+        const below = toScreen({ x, y: bottom }).y + space;
+        const under = above < area.y0 + edge && below + height <= area.y1 - edge;
+        const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+        const left = clamp(toScreen({ x, y: 0 }).x - width / 2, area.x0 + edge, area.x1 - width - edge);
+        const y = clamp(under ? below : above, area.y0 + edge, area.y1 - height - edge);
+        styleBar.classList.toggle('below', under);
+        styleBar.style.transform = `translate(${Math.round(left)}px, ${Math.round(y)}px)`;
     }
 
     // --- Seçili nesne üzerindeki komutlar ---
@@ -494,6 +567,7 @@ function start(core) {
         editor.style.lineHeight = `${LINE_HEIGHT * view.scale}px`;
         editor.value = shape.text;
         editor.hidden = false;
+        placeStyleBar(); // yazarken çubuk gizli
         editor.focus();
         editor.select();
     }
@@ -505,6 +579,7 @@ function start(core) {
         editing = 0; // önce: kutu gizlenince gelen "blur" ikinci kez kaydetmesin
         editor.hidden = true;
         if (save && shape && text !== shape.text) changeShape(shape, shape.kind, text);
+        else placeStyleBar();
     }
 
     function setMode(next) {
@@ -532,6 +607,12 @@ function start(core) {
     function applyView() {
         world.setAttribute('transform', `translate(${view.x} ${view.y}) scale(${view.scale})`);
         zoomLabel.textContent = `%${Math.round(view.scale * 100)}`;
+        // Noktalar haritayla birlikte kayar; uzaklaşınca sıklaşıp griye dönmesin diye aralık katlanır.
+        let grid = GRID * view.scale;
+        while (grid < 16) grid *= 2;
+        stage.style.backgroundSize = `${grid}px ${grid}px`;
+        stage.style.backgroundPosition = `${view.x - grid / 2}px ${view.y - grid / 2}px`;
+        placeStyleBar();
     }
 
     // `at` noktası (ekran) yerinde kalacak şekilde yakınlaştırır: imlecin altındaki yer kaymaz.
@@ -554,20 +635,24 @@ function start(core) {
     // Bütün şekilleri görünür yapar (boş haritada başlangıç görünümüne döner).
     function fitView() {
         closeEditor(true);
-        const box = canvas.getBoundingClientRect();
         if (state.shapes.length === 0) {
             Object.assign(view, { x: 0, y: 0, scale: 1 });
             return applyView();
         }
         const xs = state.shapes.flatMap((s) => [s.x, s.x + s.w]);
         const ys = state.shapes.flatMap((s) => [s.y, s.y + s.h]);
-        const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-        const margin = 40;
-        view.scale = clampScale(
-            Math.min((box.width - 2 * margin) / (x1 - x0), (box.height - 2 * margin) / (y1 - y0), 1.5),
-        );
-        view.x = box.width / 2 - ((x0 + x1) / 2) * view.scale;
-        view.y = box.height / 2 - ((y0 + y1) / 2) * view.scale;
+        showArea(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), 1.5);
+    }
+
+    // Verilen harita alanını panellerin arasında kalan boşluğa ortalar; en çok `maxScale` kadar yakınlaşır.
+    function showArea(x0, y0, x1, y1, maxScale) {
+        const free = freeArea();
+        const width = free.x1 - free.x0;
+        const height = free.y1 - free.y0;
+        const margin = Math.min(40, width / 16);
+        view.scale = clampScale(Math.min((width - 2 * margin) / (x1 - x0), (height - 2 * margin) / (y1 - y0), maxScale));
+        view.x = (free.x0 + free.x1) / 2 - ((x0 + x1) / 2) * view.scale;
+        view.y = (free.y0 + free.y1) / 2 - ((y0 + y1) / 2) * view.scale;
         applyView();
     }
 
@@ -578,7 +663,7 @@ function start(core) {
         const center = toWorld({ x: box.width / 2, y: box.height / 2 });
         const id = call(
             'hr_add_shape',
-            Number(kindSelect.value),
+            kind,
             center.x - WIDTH / 2 + step,
             center.y - HEIGHT / 2 + step,
             WIDTH,
@@ -693,7 +778,10 @@ function start(core) {
 
     function onPointerEnd(event, commit) {
         pointers.delete(event.pointerId);
-        if (pointers.size < 2) pinch = null;
+        if (pointers.size < 2 && pinch) {
+            pinch = null;
+            placeStyleBar();
+        }
         if (event.pointerId === action?.pointerId) finish(commit);
     }
 
@@ -744,6 +832,11 @@ function start(core) {
         if (['INPUT', 'SELECT', 'TEXTAREA'].includes(event.target.tagName)) return; // yazarken kısayol yok
         const key = event.key.toLowerCase();
         if (key === 'escape') {
+            if (menu.matches(':popover-open')) return; // Esc önce menüyü kapatır (tarayıcı yapar)
+            if (openOptions) {
+                showOptions('');
+                return placeStyleBar();
+            }
             source = 0;
             return action ? finish(false) : setMode('select');
         }
@@ -839,12 +932,28 @@ function start(core) {
     }
     // "input" değil "change": renk seçicide gezinirken her ara renk ayrı geri al adımı olmasın.
     fillCustom.addEventListener('change', () => paint('hr_set_fill', fillCustom.value));
-    kindSelect.addEventListener('change', () => {
-        const shape = findShape(selected);
-        if (shape) changeShape(shape, Number(kindSelect.value), shape.text);
+    for (const button of kindButtons) {
+        button.addEventListener('click', () => {
+            const shape = findShape(selected);
+            if (shape) changeShape(shape, Number(button.dataset.kind), shape.text);
+        });
+    }
+    for (const button of optionButtons) {
+        button.addEventListener('click', () => {
+            showOptions(openOptions === button.dataset.options ? '' : button.dataset.options);
+            placeStyleBar();
+        });
+    }
+    menu.addEventListener('click', (event) => {
+        if (event.target.closest('button')) menu.hidePopover();
+    });
+    window.addEventListener('resize', () => {
+        closeEditor(true);
+        placeStyleBar();
     });
 
     addButton.addEventListener('click', addShape);
+    emptyAddButton.addEventListener('click', addShape);
     selectButton.addEventListener('click', () => setMode('select'));
     arrowButton.addEventListener('click', () => setMode('arrow'));
     for (const button of [addButton, selectButton, arrowButton, zoomInButton, zoomOutButton, fitButton, openButton, saveButton, addImageButton, exportSvgButton, exportPngButton, suggestButton]) {

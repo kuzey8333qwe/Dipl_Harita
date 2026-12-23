@@ -4,69 +4,31 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Dipl_Harita</title>
-    <meta name="theme-color" content="#1d4ed8">
+    <meta name="theme-color" content="#f7f8f6">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <header>
-        <h1>Dipl_Harita</h1>
-        <div class="group" role="group" aria-label="Dosya">
-            <button id="open" type="button" title="Haritayı dosyadan aç (Ctrl+O)" disabled>Aç</button>
-            <button id="save" type="button" title="Haritayı dosyaya kaydet (Ctrl+S)" disabled>Kaydet</button>
-            <input id="file" type="file" accept=".json,application/json,image/png,image/jpeg,image/webp" multiple hidden>
-            <button id="export-svg" type="button" title="Haritayı SVG resmi olarak indir (vektör, her boyda keskin)" disabled>SVG</button>
-            <button id="export-png" type="button" title="Haritayı PNG resmi olarak indir" disabled>PNG</button>
-        </div>
-        <div class="group">
-            <button id="add" type="button" disabled>Şekil ekle</button>
-            <button id="add-image" type="button" title="Resim ekle: PNG, JPEG ya da WebP (seçili şekle ya da yeni şekle)" disabled>Resim</button>
-            <input id="image-input" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
-            <select id="kind" aria-label="Şekil türü">
-                <option value="1">Yuvarlak köşeli</option>
-                <option value="0">Dikdörtgen</option>
-                <option value="2">Elips</option>
-            </select>
-        </div>
-        <div class="group" role="group" aria-label="Araç">
-            <button id="mode-select" type="button" title="Seç ve taşı (V)" disabled>Seç</button>
-            <button id="mode-arrow" type="button" title="Ok çiz (O)" disabled>Ok</button>
-        </div>
-        <div class="group" role="group" aria-label="Düzen">
-            <button id="text" type="button" title="Yazı (Enter ya da çift tıkla)" disabled>Yazı</button>
-            <button id="delete" type="button" title="Sil (Delete)" disabled>Sil</button>
-            <button id="undo" type="button" title="Geri al (Ctrl+Z)" disabled>Geri al</button>
-            <button id="redo" type="button" title="Yinele (Ctrl+Y)" disabled>Yinele</button>
-        </div>
-        <div class="group" role="group" aria-label="Görünüm">
-            <button id="zoom-out" type="button" title="Uzaklaştır (-)" aria-label="Uzaklaştır" disabled>−</button>
-            <span id="zoom-label" aria-live="off">%100</span>
-            <button id="zoom-in" type="button" title="Yakınlaştır (+)" aria-label="Yakınlaştır" disabled>+</button>
-            <button id="fit" type="button" title="Hepsini göster (F)" disabled>Sığdır</button>
-            <button id="suggest" type="button" title="Düzen önerileri: üst üste binenler, çok dallı şekiller, uzun yazılar" aria-expanded="false" aria-controls="suggestions" disabled>Öneriler <span id="suggest-count" aria-label="öneri sayısı">0</span></button>
-        </div>
-        <div class="group" role="group" aria-label="Dolgu rengi">
-            <span>Dolgu</span>
-            <button class="swatch none" type="button" data-fill="-1" title="İçi boş" aria-label="İçi boş" disabled></button>
-            <button class="swatch" type="button" data-fill="#fde68a" title="Sarı" aria-label="Sarı dolgu" disabled></button>
-            <button class="swatch" type="button" data-fill="#bbf7d0" title="Yeşil" aria-label="Yeşil dolgu" disabled></button>
-            <button class="swatch" type="button" data-fill="#bfdbfe" title="Mavi" aria-label="Mavi dolgu" disabled></button>
-            <button class="swatch" type="button" data-fill="#fbcfe8" title="Pembe" aria-label="Pembe dolgu" disabled></button>
-            <button class="swatch" type="button" data-fill="#ddd6fe" title="Mor" aria-label="Mor dolgu" disabled></button>
-            <input id="fill-custom" type="color" value="#fed7aa" title="Başka dolgu rengi" aria-label="Başka dolgu rengi" disabled>
-        </div>
-        <div class="group" role="group" aria-label="Çizgi rengi">
-            <span>Çizgi</span>
-            <button class="swatch" type="button" data-stroke="#333333" title="Koyu gri" aria-label="Koyu gri çizgi" disabled></button>
-            <button class="swatch" type="button" data-stroke="#dc2626" title="Kırmızı" aria-label="Kırmızı çizgi" disabled></button>
-            <button class="swatch" type="button" data-stroke="#16a34a" title="Yeşil" aria-label="Yeşil çizgi" disabled></button>
-            <button class="swatch" type="button" data-stroke="#2563eb" title="Mavi" aria-label="Mavi çizgi" disabled></button>
-            <button class="swatch" type="button" data-stroke="#9333ea" title="Mor" aria-label="Mor çizgi" disabled></button>
-        </div>
-        <p id="status" role="status">Yükleniyor…</p>
-    </header>
+    <svg class="sprite" aria-hidden="true">
+        <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+        <symbol id="i-select" viewBox="0 0 24 24"><path d="M5 3l14 8-6 2-3 6z"/></symbol>
+        <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 19L19 5M10 5h9v9"/></symbol>
+        <symbol id="i-shape" viewBox="0 0 24 24"><path d="M7 5h10a3 3 0 013 3v8a3 3 0 01-3 3H7a3 3 0 01-3-3V8a3 3 0 013-3zM12 9v6M9 12h6"/></symbol>
+        <symbol id="i-picture" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4"/></symbol>
+        <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></symbol>
+        <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+        <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 6L4 11l5 5M4 11h10a5 5 0 010 9h-3"/></symbol>
+        <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 6l5 5-5 5M20 11H10a5 5 0 000 9h3"/></symbol>
+        <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+        <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M8 14a6 6 0 118 0l-1 2H9z"/></symbol>
+        <symbol id="i-round" viewBox="0 0 24 24"><path d="M7 6h10a3 3 0 013 3v6a3 3 0 01-3 3H7a3 3 0 01-3-3V9a3 3 0 013-3z"/></symbol>
+        <symbol id="i-rect" viewBox="0 0 24 24"><path d="M4 6h16v12H4z"/></symbol>
+        <symbol id="i-ellipse" viewBox="0 0 24 24"><path d="M12 6c5 0 8.5 2.700 8.500 6S17 18 12 18s-8.500-2.700-8.500-6S7 6 12 6z"/></symbol>
+        <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+        <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    </svg>
     <main id="stage">
         <svg id="canvas" aria-label="Harita tuvali">
             <defs>
@@ -82,11 +44,85 @@
             </defs>
             <g id="world"></g>
         </svg>
-        <aside id="suggestions" aria-label="Düzen önerileri" hidden>
+        <div id="empty" hidden>
+            <p>Harita boş.</p>
+            <button id="empty-add" type="button">İlk şekli ekle</button>
+        </div>
+
+        <header class="panel" id="bar-menu">
+            <button id="menu-button" class="tool" type="button" title="Menü: aç, kaydet, dışa aktar" aria-label="Menü" popovertarget="menu"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
+            <h1>Dipl_Harita</h1>
+        </header>
+        <div id="menu" class="panel" popover role="group" aria-label="Dosya">
+            <button id="open" type="button" title="Haritayı dosyadan aç" disabled>Aç <kbd>Ctrl+O</kbd></button>
+            <button id="save" type="button" title="Haritayı dosyaya kaydet" disabled>Kaydet <kbd>Ctrl+S</kbd></button>
+            <hr>
+            <button id="export-png" type="button" title="Haritayı PNG resmi olarak indir" disabled>PNG olarak indir</button>
+            <button id="export-svg" type="button" title="Haritayı SVG resmi olarak indir (vektör, her boyda keskin)" disabled>SVG olarak indir</button>
+        </div>
+        <input id="file" type="file" accept=".json,application/json,image/png,image/jpeg,image/webp" multiple hidden>
+        <input id="image-input" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+
+        <div class="panel" id="bar-tools" role="toolbar" aria-label="Araçlar">
+            <button id="mode-select" class="tool" type="button" title="Seç ve taşı (V)" aria-label="Seç ve taşı" disabled><svg class="icon" aria-hidden="true"><use href="#i-select"/></svg></button>
+            <button id="mode-arrow" class="tool" type="button" title="Ok çiz (O)" aria-label="Ok çiz" disabled><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+            <span class="divider"></span>
+            <button id="add" class="tool" type="button" title="Şekil ekle" aria-label="Şekil ekle" disabled><svg class="icon" aria-hidden="true"><use href="#i-shape"/></svg></button>
+            <button id="add-image" class="tool" type="button" title="Resim ekle: PNG, JPEG ya da WebP (seçili şekle ya da yeni şekle)" aria-label="Resim ekle" disabled><svg class="icon" aria-hidden="true"><use href="#i-picture"/></svg></button>
+        </div>
+
+        <div class="panel" id="bar-suggest">
+            <button id="suggest" class="tool" type="button" title="Düzen önerileri: üst üste binenler, çok dallı şekiller, uzun yazılar" aria-expanded="false" aria-controls="suggestions" disabled><svg class="icon" aria-hidden="true"><use href="#i-bulb"/></svg><span id="suggest-count">0</span></button>
+        </div>
+        <aside id="suggestions" class="panel" aria-label="Düzen önerileri" hidden>
             <h2>Öneriler</h2>
             <p id="suggestions-empty">Şu an bir önerim yok. Harita düzenli görünüyor.</p>
             <ul id="suggestions-list"></ul>
         </aside>
+
+        <div class="panel" id="bar-view" role="toolbar" aria-label="Geri al ve görünüm">
+            <button id="undo" class="tool" type="button" title="Geri al (Ctrl+Z)" aria-label="Geri al" disabled><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg></button>
+            <button id="redo" class="tool" type="button" title="Yinele (Ctrl+Y)" aria-label="Yinele" disabled><svg class="icon" aria-hidden="true"><use href="#i-redo"/></svg></button>
+            <span class="divider"></span>
+            <button id="zoom-out" class="tool" type="button" title="Uzaklaştır (-)" aria-label="Uzaklaştır" disabled><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg></button>
+            <span id="zoom-label" aria-live="off">%100</span>
+            <button id="zoom-in" class="tool" type="button" title="Yakınlaştır (+)" aria-label="Yakınlaştır" disabled><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+            <button id="fit" class="tool" type="button" title="Hepsini göster (F)" aria-label="Hepsini göster" disabled><svg class="icon" aria-hidden="true"><use href="#i-fit"/></svg></button>
+        </div>
+
+        <!-- Seçili şeklin üstünde (yer yoksa altında) çıkar; konumunu app.js hesaplar -->
+        <div class="panel" id="bar-style" role="toolbar" aria-label="Seçili şekil" hidden>
+            <div class="options" id="options-fill" role="group" aria-label="Dolgu rengi" hidden>
+                <button class="swatch none" type="button" data-fill="-1" title="İçi boş" aria-label="İçi boş" disabled></button>
+                <button class="swatch" type="button" data-fill="#fde68a" title="Sarı" aria-label="Sarı dolgu" disabled></button>
+                <button class="swatch" type="button" data-fill="#bbf7d0" title="Yeşil" aria-label="Yeşil dolgu" disabled></button>
+                <button class="swatch" type="button" data-fill="#bfdbfe" title="Mavi" aria-label="Mavi dolgu" disabled></button>
+                <button class="swatch" type="button" data-fill="#fbcfe8" title="Pembe" aria-label="Pembe dolgu" disabled></button>
+                <button class="swatch" type="button" data-fill="#ddd6fe" title="Mor" aria-label="Mor dolgu" disabled></button>
+                <input id="fill-custom" type="color" value="#fed7aa" title="Başka dolgu rengi" aria-label="Başka dolgu rengi" disabled>
+            </div>
+            <div class="options" id="options-stroke" role="group" aria-label="Çizgi rengi" hidden>
+                <button class="swatch" type="button" data-stroke="#333333" title="Koyu gri" aria-label="Koyu gri çizgi" disabled></button>
+                <button class="swatch" type="button" data-stroke="#dc2626" title="Kırmızı" aria-label="Kırmızı çizgi" disabled></button>
+                <button class="swatch" type="button" data-stroke="#16a34a" title="Yeşil" aria-label="Yeşil çizgi" disabled></button>
+                <button class="swatch" type="button" data-stroke="#2563eb" title="Mavi" aria-label="Mavi çizgi" disabled></button>
+                <button class="swatch" type="button" data-stroke="#9333ea" title="Mor" aria-label="Mor çizgi" disabled></button>
+            </div>
+            <div class="options" id="options-kind" role="group" aria-label="Şekil türü" hidden>
+                <button class="tool" type="button" data-kind="1" title="Yuvarlak köşeli" aria-label="Yuvarlak köşeli"><svg class="icon" aria-hidden="true"><use href="#i-round"/></svg></button>
+                <button class="tool" type="button" data-kind="0" title="Dikdörtgen" aria-label="Dikdörtgen"><svg class="icon" aria-hidden="true"><use href="#i-rect"/></svg></button>
+                <button class="tool" type="button" data-kind="2" title="Elips" aria-label="Elips"><svg class="icon" aria-hidden="true"><use href="#i-ellipse"/></svg></button>
+            </div>
+            <div class="row">
+                <button class="tool shape-only" type="button" data-options="fill" title="Dolgu rengi" aria-label="Dolgu rengi" aria-expanded="false" aria-controls="options-fill"><span class="dot" id="fill-dot"></span></button>
+                <button class="tool shape-only" type="button" data-options="stroke" title="Çizgi rengi" aria-label="Çizgi rengi" aria-expanded="false" aria-controls="options-stroke"><span class="dot ring" id="stroke-dot"></span></button>
+                <button class="tool shape-only" type="button" data-options="kind" title="Şekil türü" aria-label="Şekil türü" aria-expanded="false" aria-controls="options-kind"><svg class="icon" aria-hidden="true"><use id="kind-icon" href="#i-round"/></svg></button>
+                <button id="text" class="tool shape-only" type="button" title="Yazı (Enter ya da çift tıkla)" aria-label="Yazı" disabled><svg class="icon" aria-hidden="true"><use href="#i-text"/></svg></button>
+                <button id="delete" class="tool" type="button" title="Sil (Delete)" aria-label="Sil" disabled><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button>
+            </div>
+        </div>
+
+        <p id="status" role="status">Yükleniyor…</p>
         <textarea id="editor" maxlength="2000" aria-label="Şekil yazısı" spellcheck="false" hidden></textarea>
     </main>
     <script src="wasm/harita_core.js"></script>

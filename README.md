@@ -4,7 +4,7 @@
 
 **Durum:** adım 6/7 tamam, cila bitti sayılır: yazılı şekil, boş şekil ve aralarında ok; renk, tür, silme, geri al/yinele, kaydırma ve yakınlaştırma; **kaydet/aç** (sürümlü JSON, bozuk ve kötü niyetli dosyaya dayanıklı); **resim ekleme** (PNG/JPEG/WebP, ayrı dosyalar); **SVG/PNG dışa aktarma**. **PWA** (çevrimdışı, kurulur). **Düzen önerileri** (kural tabanlı, çevrimdışı). Sırada: depoyu GitHub'a gönderip Pages'i açmak (Kuzey). Plan: [PLAN.md](PLAN.md), kararlar: [DECISIONS.md](DECISIONS.md).
 
-**Kullanım:** *Şekil ekle*; şekle çift tıkla (ya da Enter) yazı; *Ok* aracıyla (O) bir şekilden diğerine sürükle ya da iki şekle sırayla tıkla; boşluğu sürükle = kaydır, teker = yakınlaştır, F = hepsini göster; Delete = sil, Ctrl+Z / Ctrl+Y = geri al / yinele; Esc = vazgeç. *Resim* düğmesi (ya da resmi pencereye sürükle) şekle resim koyar.
+**Kullanım:** *Şekil ekle*; şekle çift tıkla (ya da Enter) yazı; *Ok* aracıyla (O) bir şekilden diğerine sürükle ya da iki şekle sırayla tıkla; boşluğu sürükle = kaydır, teker = yakınlaştır, F = hepsini göster; Delete = sil, Ctrl+Z / Ctrl+Y = geri al / yinele; Esc = vazgeç. *Resim ekle* düğmesi (ya da resmi pencereye sürükle) şekle resim koyar. Seçili şeklin üstünde çıkan küçük çubuk dolguyu, çizgi rengini, türü ve yazıyı değiştirir ya da şekli siler.
 
 ## Nasıl yapılıyor
 - **Çekirdek (C++17):** şekiller, oklar, geri al/yinele, dosya biçimi, ileride öneri motoru.
@@ -33,21 +33,21 @@ Geçersiz değer (NaN, sınır dışı, çok uzun metin) reddedilir ve belge old
 
 ## Kaydet ve aç
 
-Araç çubuğunda **Kaydet** (Ctrl+S) `harita.json` indirir, **Aç** (Ctrl+O) bir dosya seçtirir; dosyayı pencereye sürükleyip bırakmak da açar. Biçim okunabilir bir JSON'dur (`format`, `version`, `nextId`, `images`, `shapes`, `arrows`), her kayıtta aynı belge aynı baytları verir. Bozuk, çok büyük, daha yeni sürümden ya da kasıtlı bozulmuş bir dosya Türkçe bir hata metniyle reddedilir ve harita olduğu gibi kalır. Kaydedilmemiş değişiklik varken sayfayı kapatmak ya da üstüne dosya açmak önce sorar.
+Sol üstteki menüde **Kaydet** (Ctrl+S) `harita.json` indirir, **Aç** (Ctrl+O) bir dosya seçtirir; dosyayı pencereye sürükleyip bırakmak da açar. Biçim okunabilir bir JSON'dur (`format`, `version`, `nextId`, `images`, `shapes`, `arrows`), her kayıtta aynı belge aynı baytları verir. Bozuk, çok büyük, daha yeni sürümden ya da kasıtlı bozulmuş bir dosya Türkçe bir hata metniyle reddedilir ve harita olduğu gibi kalır. Kaydedilmemiş değişiklik varken sayfayı kapatmak ya da üstüne dosya açmak önce sorar.
 
 ## Resimler
 
-**Resim** düğmesi PNG, JPEG ya da WebP seçtirir (en çok 8 MB, 25 megapiksel); seçili şekil varsa tek resim onun içine girer, yoksa her resim yeni bir şekil olur. Resmi pencereye sürüklemek de olur (bir şeklin üstüne bırakılırsa o şekle). SVG kabul edilmez (içinde betik taşıyabilir); tür dosya adından değil **baytlardan** anlaşılır.
+**Resim ekle** düğmesi PNG, JPEG ya da WebP seçtirir (en çok 8 MB, 25 megapiksel); seçili şekil varsa tek resim onun içine girer, yoksa her resim yeni bir şekil olur. Resmi pencereye sürüklemek de olur (bir şeklin üstüne bırakılırsa o şekle). SVG kabul edilmez (içinde betik taşıyabilir); tür dosya adından değil **baytlardan** anlaşılır.
 
 Resimler haritanın içine gömülmez: **Kaydet** `harita.json` ile birlikte her resim için `resim-<sha256>.png/jpg/webp` indirir ve harita resmi içeriğinin SHA-256 özetiyle anar. **Aç**ta `.json` ile resim dosyalarını birlikte seç (dosya adı önemsiz, içerik özetle eşleşir). Resim dosyası elde yoksa harita yine açılır ve şekilde "Resim dosyası yok" yazar; dosyayı sonradan haritayla birlikte açınca yerine oturur. Sürüm 1 (resimsiz) dosyalar okunmaya devam eder.
 
 ## Düzen önerileri
 
-Başlıktaki **Öneriler** düğmesi (sayaçlı) bir panel açar. Kurallar sabit ve açıklanabilir: üst üste binen şekiller, bir şekilden 7'den çok ok çıkması, 80 karakterden / 4 satırdan uzun yazı, bütün şekillerin aynı renkte olması, resimsiz yaprak şekiller. Öneriye tıklayınca ilgili şekiller turuncu çerçeveyle vurgulanır ve görünüme getirilir; sorun giderilince öneri kendiliğinden kalkar. Öneri belgeyi değiştirmez, yapay zekâ ya da internet kullanmaz.
+Sağ üstteki **Öneriler** düğmesi (ampul, sayaçlı) bir panel açar. Kurallar sabit ve açıklanabilir: üst üste binen şekiller, bir şekilden 7'den çok ok çıkması, 80 karakterden / 4 satırdan uzun yazı, bütün şekillerin aynı renkte olması, resimsiz yaprak şekiller. Öneriye tıklayınca ilgili şekiller turuncu çerçeveyle vurgulanır ve görünüme getirilir; sorun giderilince öneri kendiliğinden kalkar. Öneri belgeyi değiştirmez, yapay zekâ ya da internet kullanmaz.
 
 ## Dışa aktarma
 
-**SVG** ve **PNG** düğmeleri haritayı bir görüntü olarak indirir (paylaşmak için; haritayı yeniden açmak için **Kaydet** kullanılır). SVG tek dosyadır (resimler gömülür), her boyda keskindir; PNG 2 kat çözünürlüktedir. Haritadaki yazı kod olarak çalışamaz: her değer kaçışlanır, `<image>` yalnız PNG/JPEG/WebP data adresi alır.
+Menüdeki **PNG olarak indir** ve **SVG olarak indir** haritayı bir görüntü olarak indirir (paylaşmak için; haritayı yeniden açmak için **Kaydet** kullanılır). SVG tek dosyadır (resimler gömülür), her boyda keskindir; PNG 2 kat çözünürlüktedir. Haritadaki yazı kod olarak çalışamaz: her değer kaçışlanır, `<image>` yalnız PNG/JPEG/WebP data adresi alır.
 
 ## Telefona/masaüstüne kurulum (PWA) ve canlı demo
 

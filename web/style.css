@@ -1,5 +1,20 @@
-﻿* {
+﻿:root {
+    --accent: #24583e;
+    --accent-soft: #dcece2;
+    --ink: #1f2937;
+    --muted: #5b6472;
+    --line: #dfe3de;
+    --paper: #f7f8f6;
+    --gap: 14px; /* panellerin kenardan uzaklığı */
+    --tool: 38px;
+}
+
+* {
     box-sizing: border-box;
+}
+
+[hidden] {
+    display: none !important;
 }
 
 html,
@@ -9,62 +24,32 @@ body {
 }
 
 body {
-    display: flex;
-    flex-direction: column;
     font-family: system-ui, sans-serif;
-    color: #222;
-    background: #fff;
+    color: var(--ink);
+    background: var(--paper);
 }
 
-header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 16px;
-    padding: 8px 12px;
-    border-bottom: 1px solid #ddd;
+.sprite {
+    display: none;
 }
 
-h1 {
-    margin: 0;
-    font-size: 1.1rem;
+.icon {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
 }
 
-.group {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-button,
-select {
-    font: inherit;
-    padding: 6px 12px;
-}
-
-button[aria-pressed="true"] {
-    background: #1d4ed8;
-    border: 1px solid #1d4ed8;
-    border-radius: 3px;
-    color: #fff;
-}
-
-#status {
-    margin: 0;
-    color: #666;
-}
-
-#zoom-label {
-    min-width: 3.2em;
-    text-align: center;
-    color: #444;
-}
-
+/* Tuval bütün pencereyi kaplar; paneller üstünde yüzer */
 #stage {
     position: relative;
-    flex: 1;
-    min-height: 0;
+    height: 100vh;
+    height: 100dvh;
     overflow: hidden;
+    background-image: radial-gradient(#d3d8d2 1px, transparent 1.5px);
 }
 
 #canvas {
@@ -131,7 +116,7 @@ button[aria-pressed="true"] {
 }
 
 #canvas .arrow.selected {
-    stroke: #1d4ed8;
+    stroke: var(--accent);
     stroke-width: 3;
 }
 
@@ -145,12 +130,12 @@ button[aria-pressed="true"] {
 }
 
 #head-selected path {
-    fill: #1d4ed8;
+    fill: var(--accent);
 }
 
 #canvas .outline {
     fill: none;
-    stroke: #1d4ed8;
+    stroke: var(--accent);
     stroke-width: 1.5;
     stroke-dasharray: 5 4;
     pointer-events: none;
@@ -161,28 +146,218 @@ button[aria-pressed="true"] {
     stroke-width: 2.5;
 }
 
-.swatch {
-    width: 26px;
-    height: 26px;
-    padding: 0;
-    border: 1px solid #999;
-    border-radius: 50%;
+#canvas .outline.hint {
+    stroke: #d97706;
+    stroke-width: 3;
+    stroke-dasharray: 2 4;
+}
+
+/* --- Yüzen paneller --- */
+.panel {
+    position: absolute;
+    padding: 4px;
+    color: var(--ink);
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(31, 41, 55, 0.08);
+}
+
+#bar-menu,
+#bar-tools,
+#bar-suggest,
+#bar-view,
+.row,
+.options {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
+#bar-menu {
+    top: var(--gap);
+    left: var(--gap);
+}
+
+#bar-tools {
+    top: var(--gap);
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+#bar-suggest {
+    top: var(--gap);
+    right: var(--gap);
+}
+
+#bar-view {
+    bottom: var(--gap);
+    left: var(--gap);
+}
+
+h1 {
+    margin: 0;
+    padding: 0 10px 0 4px;
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+
+button {
+    font: inherit;
+    color: inherit;
     cursor: pointer;
 }
 
-.swatch.none {
-    background: linear-gradient(135deg, #fff 45%, #dc2626 45% 55%, #fff 55%);
-}
-
-.swatch:disabled {
-    opacity: 0.35;
+button:disabled {
     cursor: default;
 }
 
+:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+}
+
+.tool {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--tool);
+    height: var(--tool);
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: 8px;
+}
+
+.tool:hover:enabled {
+    background: #eef1ed;
+}
+
+.tool:disabled {
+    color: #a9b0a8;
+}
+
+.tool[aria-pressed="true"],
+.tool[aria-expanded="true"] {
+    color: var(--accent);
+    background: var(--accent-soft);
+}
+
+.divider {
+    width: 1px;
+    height: 22px;
+    margin: 0 4px;
+    background: var(--line);
+}
+
+#zoom-label {
+    min-width: 3em;
+    font-size: 0.85rem;
+    text-align: center;
+    color: var(--muted);
+}
+
+/* Dosya menüsü: tarayıcının popover'ı (dışına tıklayınca ve Esc ile kapanır) */
+#menu {
+    inset: calc(var(--gap) + var(--tool) + 18px) auto auto var(--gap);
+    width: 230px;
+    margin: 0;
+    padding: 6px;
+}
+
+#menu button {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    padding: 9px 10px;
+    text-align: left;
+    background: none;
+    border: 0;
+    border-radius: 8px;
+}
+
+#menu button:hover {
+    background: #eef1ed;
+}
+
+#menu kbd {
+    font: 0.75rem system-ui, sans-serif;
+    color: var(--muted);
+}
+
+#menu hr {
+    margin: 5px 4px;
+    border: 0;
+    border-top: 1px solid var(--line);
+}
+
+/* --- Seçili şeklin çubuğu --- */
+#bar-style {
+    top: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+/* Çubuk şeklin altındaysa seçenekler de alta açılır: düğmeler yerinden oynamaz */
+#bar-style.below {
+    flex-direction: column-reverse;
+}
+
+.options {
+    gap: 8px;
+    padding: 6px 6px 8px;
+}
+
+#options-kind {
+    gap: 2px;
+    padding: 0 0 4px;
+}
+
+.below .options {
+    padding: 8px 6px 6px;
+}
+
+.dot {
+    width: 20px;
+    height: 20px;
+    border: 1px solid rgba(31, 41, 55, 0.25);
+    border-radius: 50%;
+}
+
+.dot.ring {
+    background: #fff;
+    border: 4px solid #333;
+}
+
+.swatch {
+    flex: none;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 1px solid rgba(31, 41, 55, 0.25);
+    border-radius: 50%;
+}
+
+.swatch[aria-pressed="true"] {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.none {
+    background: linear-gradient(135deg, #fff 45%, #dc2626 45% 55%, #fff 55%);
+}
+
 #fill-custom {
-    width: 34px;
+    flex: none;
+    width: 30px;
     height: 28px;
     padding: 0;
+    background: none;
+    border: 0;
+    cursor: pointer;
 }
 
 /* Yazı düzenleme kutusu şeklin üstüne bindirilir */
@@ -190,61 +365,89 @@ button[aria-pressed="true"] {
     position: absolute;
     margin: 0;
     padding: 8px;
-    border: 2px solid #1d4ed8;
+    border: 2px solid var(--accent);
     border-radius: 8px;
     font: 16px/20px system-ui, sans-serif;
     text-align: center;
     resize: none;
 }
 
-#canvas .outline.hint {
-    stroke: #d97706;
-    stroke-width: 3;
-    stroke-dasharray: 2 4;
+#status {
+    position: absolute;
+    right: var(--gap);
+    bottom: var(--gap);
+    max-width: min(46ch, calc(100% - 340px));
+    margin: 0;
+    padding: 6px 10px;
+    font-size: 0.85rem;
+    color: var(--muted);
+    background: rgba(247, 248, 246, 0.92);
+    border-radius: 8px;
+    pointer-events: none;
+}
+
+#empty {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    color: var(--muted);
+    pointer-events: none; /* boş tuval kaydırılabilsin; yalnız düğme tıklanır */
+}
+
+#empty p {
+    margin: 0;
+}
+
+#empty button {
+    padding: 10px 18px;
+    color: #fff;
+    background: var(--accent);
+    border: 0;
+    border-radius: 10px;
+    pointer-events: auto;
+}
+
+/* --- Öneriler --- */
+#suggest {
+    gap: 5px;
+    padding: 0 8px;
 }
 
 #suggest-count {
-    display: inline-block;
-    min-width: 1.4em;
-    padding: 0 4px;
-    border-radius: 999px;
-    background: #e5e7eb;
-    color: #333;
-    font-size: 0.85em;
+    min-width: 1.5em;
+    padding: 1px 5px;
+    font-size: 0.75rem;
     text-align: center;
+    background: #e8ebe7;
+    border-radius: 999px;
 }
 
 #suggest-count.has-items {
-    background: #d97706;
     color: #fff;
+    background: #b45309;
 }
 
 #suggestions {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    width: min(320px, calc(100% - 16px));
-    max-height: calc(100% - 16px);
+    top: calc(var(--gap) + var(--tool) + 18px);
+    right: var(--gap);
+    width: 300px;
+    max-height: calc(100% - 160px);
     overflow: auto;
-    padding: 10px 12px;
-    background: #fff;
-    border: 1px solid #ccc;
-    border-radius: 8px;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
-}
-
-#suggestions[hidden] {
-    display: none;
+    padding: 12px;
 }
 
 #suggestions h2 {
-    margin: 0 0 6px;
+    margin: 0 0 8px;
     font-size: 1rem;
 }
 
 #suggestions p {
     margin: 0;
-    color: #555;
+    color: var(--muted);
 }
 
 #suggestions ul {
@@ -259,6 +462,7 @@ button[aria-pressed="true"] {
 
 #suggestions li button {
     width: 100%;
+    padding: 8px 10px;
     text-align: left;
     background: #fffbeb;
     border: 1px solid #f59e0b;
@@ -267,4 +471,52 @@ button[aria-pressed="true"] {
 
 #suggestions li button[aria-current="true"] {
     background: #fde68a;
+}
+
+/* --- Dar ekran: araçlar başparmağın altına iner, düğmeler büyür --- */
+@media (max-width: 700px) {
+    :root {
+        --gap: 10px;
+        --tool: 44px;
+    }
+
+    #bar-tools {
+        top: auto;
+        bottom: calc(var(--gap) + env(safe-area-inset-bottom));
+    }
+
+    #bar-view {
+        bottom: calc(var(--gap) + var(--tool) + 18px + env(safe-area-inset-bottom));
+        left: 50%;
+        transform: translateX(-50%);
+    }
+
+    #suggestions {
+        width: calc(100% - 2 * var(--gap));
+        max-height: 38%;
+    }
+
+    .options {
+        gap: 9px;
+    }
+
+    #options-kind {
+        gap: 2px;
+    }
+
+    #status {
+        top: calc(var(--gap) + var(--tool) + 16px);
+        right: auto;
+        bottom: auto;
+        left: 50%;
+        width: max-content;
+        max-width: calc(100% - 2 * var(--gap));
+        text-align: center;
+        transform: translateX(-50%);
+    }
+
+    /* Sayım her an gerekmez; yalnız ileti varken yer kaplasın */
+    #status.count {
+        display: none;
+    }
 }
