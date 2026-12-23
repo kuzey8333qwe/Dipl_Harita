@@ -208,8 +208,10 @@ TEST(suggest_single_color_rule) {
         same.set_fill(ids.back(), Color{1, 2, 3});
     }
     same.add_arrow(ids[0], ids[1]);
-    CHECK_EQ(1, count_of(suggest(same), SuggestionKind::ColorBranches));
-    const Suggestion* s = first_of(suggest(same), SuggestionKind::ColorBranches);
+    // Liste adlandırılır: first_of listenin içine işaretçi döner, geçici liste satır sonunda yok olurdu.
+    const auto list = suggest(same);
+    CHECK_EQ(1, count_of(list, SuggestionKind::ColorBranches));
+    const Suggestion* s = first_of(list, SuggestionKind::ColorBranches);
     CHECK(s != nullptr && s->shapes.empty());  // bütün harita: tek tek şekil gösterilmez
 }
 
