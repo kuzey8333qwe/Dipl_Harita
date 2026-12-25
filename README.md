@@ -2,7 +2,9 @@
 
 Özgür bir zihin haritası uygulaması: şekil koy, içine yazı yaz, şekilleri okla bağla. Web, PC ve telefonda aynı kodla çalışır.
 
-**Durum:** adım 6/7 tamam, cila bitti sayılır: yazılı şekil, boş şekil ve aralarında ok; renk, tür, silme, geri al/yinele, kaydırma ve yakınlaştırma; **kaydet/aç** (sürümlü JSON, bozuk ve kötü niyetli dosyaya dayanıklı); **resim ekleme** (PNG/JPEG/WebP, ayrı dosyalar); **SVG/PNG dışa aktarma**. **PWA** (çevrimdışı, kurulur). **Düzen önerileri** (kural tabanlı, çevrimdışı). Sırada: depoyu GitHub'a gönderip Pages'i açmak (Kuzey). Plan: [PLAN.md](PLAN.md), kararlar: [DECISIONS.md](DECISIONS.md).
+![Şekiller, oklar ve seçili şeklin üstündeki çubuk](docs/ekran.jpg)
+
+**Durum:** planın ilk 7 adımı ve öneri motoru hazır: yazılı şekil, boş şekil ve aralarında ok; renk, tür, silme, geri al/yinele, kaydırma ve yakınlaştırma; **kaydet/aç** (sürümlü JSON, bozuk ve kötü niyetli dosyaya dayanıklı); **resim ekleme** (PNG/JPEG/WebP, ayrı dosyalar); **SVG/PNG dışa aktarma**. **PWA** (çevrimdışı, kurulur). **Düzen önerileri** (kural tabanlı, çevrimdışı). Canlı demo henüz açık değil. Plan: [PLAN.md](PLAN.md), kararlar: [DECISIONS.md](DECISIONS.md).
 
 **Kullanım:** *Şekil ekle*; şekle çift tıkla (ya da Enter) yazı; *Ok* aracıyla (O) bir şekilden diğerine sürükle ya da iki şekle sırayla tıkla; boşluğu sürükle = kaydır, teker = yakınlaştır, F = hepsini göster; Delete = sil, Ctrl+Z / Ctrl+Y = geri al / yinele; Esc = vazgeç. *Resim ekle* düğmesi (ya da resmi pencereye sürükle) şekle resim koyar. Seçili şeklin üstünde çıkan küçük çubuk dolguyu, çizgi rengini, türü ve yazıyı değiştirir ya da şekli siler.
 
